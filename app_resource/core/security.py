@@ -41,6 +41,7 @@ def create_access_tokenMB(user_id: int) -> str:
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         ),
         "type": "access",
+        "jti": str(uuid.uuid4()),
     }
 
     return jwt.encode(
@@ -48,7 +49,6 @@ def create_access_tokenMB(user_id: int) -> str:
         settings.SECRET_KEY.get_secret_value(),
         algorithm=settings.ALGORITHM
     )
-
 
 def create_refresh_tokenMB(user_id: int) -> tuple[str, str]:
 

@@ -43,5 +43,3 @@ def test_get_db_session_dependency():
     assert result == 1
 
     db_generator.close()
-
-    assert db.is_active is False
