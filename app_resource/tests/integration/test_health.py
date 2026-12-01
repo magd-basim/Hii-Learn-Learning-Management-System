@@ -1,17 +1,38 @@
-from fastapi.testclient import TestClient
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from app_resource.main import app
+from app_resource.api.dependencies import get_db_sessionMB
 
 
-client = TestClient(app)
+router = APIRouter(
+    prefix="/health",
+    tags=["Health"]
+)
 
 
-def test_root_endpoint():
+@router.get("/")
+def health_check(
+    db: Session = Depends(get_db_sessionMB)
+):
 
-    response = client.get("/")
+    try:
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "healthy",
+            "database": "connected"
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed"
+        )
+def test_health_endpoint(client):
+
+    response = client.get("/api/v1/health/")
 
     assert response.status_code == 200
-
-    assert response.json() == {
-        "message": "Welcome to Hii Learn API"
-    }
+    assert response.json()["status"] == "healthy"
+    assert response.json()["database"] == "connected"

@@ -108,8 +108,10 @@ class UserServiceMB:
     def update_user_detailsMB(self, user_id: int, update_data):
         user = self.get_user_detailsMB(user_id)
 
-        data = update_data.model_dump(exclude_unset=True)
-
+        data = update_data.model_dump(
+         exclude_unset=True,
+         exclude_none=True
+        )
         if "email" in data:
             existing = self.user_repository.get_user_by_emailMB(data["email"])
             if existing and existing.id != user_id:

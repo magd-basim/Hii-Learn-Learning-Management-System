@@ -1,9 +1,15 @@
-from app_resource.database.database import (engine,SessionLocal,test_database_connectionMB)
-from app_resource.database.database import get_db_sessionMB
+from sqlalchemy import text
+from app_resource.database.database import (engine,SessionLocal,test_database_connectionMB,get_db_sessionMB)
+
 
 def test_database_connection():
 
     assert test_database_connectionMB() is True
+
+
+def test_database_engine():
+
+    assert engine is not None
 
 
 def test_database_session():
@@ -11,14 +17,15 @@ def test_database_session():
     db = SessionLocal()
 
     try:
-        assert db.is_active is True
+        result = db.execute(
+            text("SELECT 1")
+        ).scalar_one()
+
+        assert result == 1
+
     finally:
         db.close()
 
-
-def test_database_engine():
-
-    assert engine is not None
 
 
 def test_get_db_session_dependency():
@@ -28,6 +35,12 @@ def test_get_db_session_dependency():
     db = next(db_generator)
 
     assert db.is_active is True
+
+    result = db.execute(
+        text("SELECT 1")
+    ).scalar_one()
+
+    assert result == 1
 
     db_generator.close()
 

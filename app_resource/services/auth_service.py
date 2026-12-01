@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -22,6 +21,7 @@ from app_resource.core.security import (
     hash_refresh_tokenMB,
     verify_refresh_tokenMB,
 )
+from app_resource.models import refresh_token
 from app_resource.models.user import UserModelMB
 from app_resource.repositories.user_repository import UserRepositoryMB
 from app_resource.repositories.auth_repository import AuthRepositoryMB
@@ -33,7 +33,6 @@ class AuthServiceMB:
     LOCK_DURATION_MINUTES = 15
 
     def __init__(self, db: Session):
-
         self.db = db
         self.user_repository = UserRepositoryMB(db)
         self.auth_repository = AuthRepositoryMB(db)
@@ -175,7 +174,7 @@ class AuthServiceMB:
 
         jti = payload.get("jti")
 
-        if not jti:
+        if not isinstance(jti, str) or not jti:
             raise InvalidTokenErrorMB("Token identifier missing")
 
         record = self.auth_repository.get_refresh_token_by_jtiMB(jti)
@@ -185,6 +184,9 @@ class AuthServiceMB:
 
         if not verify_refresh_tokenMB(refresh_token, record.token_hash):
             raise InvalidTokenErrorMB("Invalid refresh token")
+
+        if str(payload.get("sub")) != str(record.user_id):
+            raise InvalidTokenErrorMB("Token subject mismatch")
 
         try:
             if record.revoked_at is not None:
@@ -208,6 +210,9 @@ class AuthServiceMB:
 
             if not user.is_active:
                 raise InactiveUserErrorMB("Account is inactive")
+
+            if user.is_locked:
+                raise LockedUserAccountErrorMB("Account is locked")
 
             new_access_token = create_access_tokenMB(user.id)
 
@@ -254,11 +259,11 @@ class AuthServiceMB:
 
         jti = payload.get("jti")
 
-        if not isinstance(jti, str):
+        if not isinstance(jti, str) or not jti:
             raise InvalidTokenErrorMB("Token identifier missing")
 
         record = self.auth_repository.get_refresh_token_by_jtiMB(jti)
-        
+
         if not record:
             raise InvalidTokenErrorMB("Refresh token not found")
 
@@ -267,6 +272,9 @@ class AuthServiceMB:
             record.token_hash
         ):
             raise InvalidTokenErrorMB("Invalid refresh token")
+
+        if str(payload.get("sub")) != str(record.user_id):
+            raise InvalidTokenErrorMB("Token subject mismatch")
 
         if record.revoked_at is not None:
             raise RevokedTokenErrorMB("Token already revoked")

@@ -46,12 +46,15 @@ class AuthRepositoryMB:
 
     def get_refresh_token_by_jtiMB(self, jti: str):
 
-        statement = select(RefreshTokenModelMB).where(
-            RefreshTokenModelMB.jti == jti
-        )
+        statement = (
+        select(RefreshTokenModelMB).where(
+            RefreshTokenModelMB.jti == jti)
+        .with_for_update()
+    )
 
         return self.db.scalar(statement)
-
+    
+    
     def revoke_refresh_tokenMB(self, record):
 
         record.revoked_at = datetime.now(timezone.utc)
@@ -64,8 +67,7 @@ class AuthRepositoryMB:
 
         statement = (
             update(RefreshTokenModelMB)
-            .where(
-                RefreshTokenModelMB.user_id == user_id,
+            .where(RefreshTokenModelMB.user_id == user_id,
                 RefreshTokenModelMB.revoked_at.is_(None)
             )
             .values(revoked_at=datetime.now(timezone.utc))
