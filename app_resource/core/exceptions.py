@@ -33,3 +33,42 @@ class ExpiredTokenErrorMB(BusinessErrorMB):
 
 class RevokedTokenErrorMB(BusinessErrorMB):
     pass
+
+class EmailAlreadyVerifiedErrorMB(BusinessErrorMB):
+    pass
+
+
+class EmailVerificationTokenInvalidErrorMB(BusinessErrorMB):
+    pass
+
+
+class EmailVerificationTokenExpiredErrorMB(BusinessErrorMB):
+    pass
+
+
+class EmailVerificationTokenUsedErrorMB(BusinessErrorMB):
+    pass
+
+
+class PasswordResetTokenInvalidErrorMB(BusinessErrorMB):
+    pass
+
+
+class PasswordResetTokenExpiredErrorMB(BusinessErrorMB):
+    pass
+
+
+class PasswordResetTokenUsedErrorMB(BusinessErrorMB):
+    pass
+
+
+class InvalidCurrentPasswordErrorMB(BusinessErrorMB):
+    pass
+
+
+class EmailSendingErrorMB(BusinessErrorMB):
+    pass
+
+
+class PasswordPolicyErrorMB(BusinessErrorMB):
+    pass

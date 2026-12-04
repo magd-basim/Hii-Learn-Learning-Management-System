@@ -17,16 +17,12 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app_resource.models.refresh_token import RefreshTokenModelMB
     from app_resource.models.user_profile import UserProfileModelMB
+    from app_resource.models.email_verification_token import EmailVerificationTokenModelMB
+    from app_resource.models.password_reset_token import PasswordResetTokenModelMB
     
-
 class UserModelMB(Base):
 
     __tablename__ = "users"
-
-    __table_args__ = (
-        Index("ix_users_email", "email"),
-        Index("ix_users_username", "username"),
-    )
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -113,3 +109,19 @@ class UserModelMB(Base):
     back_populates="user",
     cascade="all, delete-orphan"
 )
+    
+    email_verification_tokens = relationship(
+      "EmailVerificationTokenModelMB",
+       back_populates="user",
+       cascade="all, delete-orphan",
+       passive_deletes=True,
+      )
+
+
+    password_reset_tokens: Mapped[
+     list["PasswordResetTokenModelMB"]
+ ] = relationship(
+     back_populates="user",
+     cascade="all, delete-orphan",
+     passive_deletes=True
+     )

@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-
 from sqlalchemy.orm import Session
 
 from app_resource.core.config import settings
@@ -21,12 +20,11 @@ from app_resource.core.security import (
     hash_refresh_tokenMB,
     verify_refresh_tokenMB,
 )
-from app_resource.models import refresh_token
 from app_resource.models.user import UserModelMB
 from app_resource.repositories.user_repository import UserRepositoryMB
 from app_resource.repositories.auth_repository import AuthRepositoryMB
 
-
+from app_resource.services.email_verification_service import EmailVerificationServiceMB
 class AuthServiceMB:
 
     MAX_FAILED_ATTEMPTS = 5
@@ -59,12 +57,15 @@ class AuthServiceMB:
             self.db.commit()
             self.db.refresh(new_user)
 
-            return new_user
-
         except Exception:
             self.db.rollback()
             raise
-
+        EmailVerificationServiceMB(
+            self.db
+        ).create_email_verification_requestMB(new_user)
+        
+        return new_user
+    
     def authenticate_userMB(
         self,
         email: str,

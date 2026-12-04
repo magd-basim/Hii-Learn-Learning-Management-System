@@ -3,17 +3,16 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app_resource.core.exceptions import (
-    BusinessErrorMB,
-    UserAlreadyExistsErrorMB,
-    UserNotFoundErrorMB,
-    InvalidCredentialsErrorMB,
-    InactiveUserErrorMB,
-    LockedUserAccountErrorMB,
-    InvalidTokenErrorMB,
-    ExpiredTokenErrorMB,
-    RevokedTokenErrorMB,
+    BusinessErrorMB, UserAlreadyExistsErrorMB, UserNotFoundErrorMB, InvalidCredentialsErrorMB,
+    InactiveUserErrorMB, LockedUserAccountErrorMB,
+    InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB,
 )
 
+from app_resource.core.exceptions import (
+    EmailAlreadyVerifiedErrorMB, EmailVerificationTokenInvalidErrorMB, EmailVerificationTokenExpiredErrorMB, EmailVerificationTokenUsedErrorMB,
+    PasswordResetTokenInvalidErrorMB, PasswordResetTokenExpiredErrorMB, PasswordResetTokenUsedErrorMB,
+    InvalidCurrentPasswordErrorMB, EmailSendingErrorMB, PasswordPolicyErrorMB,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +25,14 @@ async def business_error_handler(
         (
             InvalidCredentialsErrorMB,
             InactiveUserErrorMB,
-            LockedUserAccountErrorMB
+            LockedUserAccountErrorMB,
+            EmailVerificationTokenInvalidErrorMB,
+            EmailVerificationTokenExpiredErrorMB,
+            EmailVerificationTokenUsedErrorMB,
+            PasswordResetTokenInvalidErrorMB,
+            PasswordResetTokenExpiredErrorMB,
+            PasswordResetTokenUsedErrorMB,
+            InvalidCurrentPasswordErrorMB,
         )
     ):
         logger.warning(
@@ -49,11 +55,17 @@ async def business_error_handler(
     elif isinstance(exc, UserNotFoundErrorMB):
         status_code = 404
 
-    elif isinstance(
-        exc,
-        (InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB)
-    ):
+    elif isinstance(exc,(InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB)):
         status_code = 401
+    
+    elif isinstance(exc, EmailAlreadyVerifiedErrorMB):
+        status_code = 409
+
+    elif isinstance(exc, PasswordPolicyErrorMB):
+        status_code = 422
+
+    elif isinstance(exc, EmailSendingErrorMB):
+        status_code = 503
 
     if status_code >= 500:
         logger.error(

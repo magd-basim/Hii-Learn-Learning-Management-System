@@ -23,7 +23,20 @@ class SettingsMB(BaseSettings):
 
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 15
     EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES: int = 30
+    
+    SMTP_HOST: str
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str
+    SMTP_PASSWORD: SecretStr
+    SMTP_FROM_EMAIL: str
+    SMTP_USE_TLS: bool = True
 
+    EMAIL_VERIFICATION_URL: str ="http://localhost:5173/verify-email"
+
+    PASSWORD_RESET_URL: str ="http://localhost:5173/reset-password"
+
+    EMAIL_OTP_SECRET: SecretStr
+    
     FRONTEND_URL: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(

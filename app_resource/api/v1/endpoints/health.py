@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from app_resource.database.database import test_database_connectionMB
+from app_resource.database.database import get_db_sessionMB
 
 
 router = APIRouter(
@@ -10,10 +12,12 @@ router = APIRouter(
 
 
 @router.get("/")
-def health_check():
+def health_check(
+    db: Session = Depends(get_db_sessionMB)
+):
 
     try:
-        test_database_connectionMB()
+        db.execute(text("SELECT 1"))
 
         return {
             "status": "healthy",
