@@ -72,3 +72,26 @@ class EmailSendingErrorMB(BusinessErrorMB):
 
 class PasswordPolicyErrorMB(BusinessErrorMB):
     pass
+
+class ExternalAuthConfigurationErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExternalAuthStateErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExternalAuthTokenErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExternalAccountLinkRequiredErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExternalAccountNotFoundErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExternalAccountUnlinkErrorMB(BusinessErrorMB):
+    pass

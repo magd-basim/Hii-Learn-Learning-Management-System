@@ -6,6 +6,9 @@ from app_resource.core.exceptions import (
     BusinessErrorMB, UserAlreadyExistsErrorMB, UserNotFoundErrorMB, InvalidCredentialsErrorMB,
     InactiveUserErrorMB, LockedUserAccountErrorMB,
     InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB,
+    ExternalAuthConfigurationErrorMB, ExternalAuthStateErrorMB,
+    ExternalAuthTokenErrorMB, ExternalAccountLinkRequiredErrorMB,
+    ExternalAccountNotFoundErrorMB, ExternalAccountUnlinkErrorMB,
 )
 
 from app_resource.core.exceptions import (
@@ -33,6 +36,8 @@ async def business_error_handler(
             PasswordResetTokenExpiredErrorMB,
             PasswordResetTokenUsedErrorMB,
             InvalidCurrentPasswordErrorMB,
+            ExternalAuthStateErrorMB,
+            ExternalAuthTokenErrorMB,
         )
     ):
         logger.warning(
@@ -45,6 +50,46 @@ async def business_error_handler(
                 "error": "AuthenticationError",
                 "message": "Invalid email or password"
             }
+        )
+
+    if isinstance(exc, ExternalAuthConfigurationErrorMB):
+
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": type(exc).__name__,
+                "message": "External authentication is unavailable",
+            },
+        )
+
+    if isinstance(exc, ExternalAccountLinkRequiredErrorMB):
+
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    if isinstance(exc, ExternalAccountNotFoundErrorMB):
+
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    if isinstance(exc, ExternalAccountUnlinkErrorMB):
+
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
         )
 
     status_code = 400
@@ -84,5 +129,5 @@ async def business_error_handler(
         content={
             "error": type(exc).__name__,
             "message": str(exc)
-        }
+        },
     )

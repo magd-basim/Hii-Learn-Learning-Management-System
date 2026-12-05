@@ -38,7 +38,31 @@ class SettingsMB(BaseSettings):
     EMAIL_OTP_SECRET: SecretStr
     
     FRONTEND_URL: str = "http://localhost:5173"
+    GOOGLE_CLIENT_ID: str | None = None
 
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+
+    GOOGLE_REDIRECT_URI: str | None = None
+
+    GOOGLE_AUTHORIZATION_URL: str = (
+        "https://accounts.google.com/o/oauth2/v2/auth"
+    )
+
+    GOOGLE_TOKEN_URL: str = (
+        "https://oauth2.googleapis.com/token"
+    )
+
+    GOOGLE_USERINFO_URL: str = (
+        "https://openidconnect.googleapis.com/v1/userinfo"
+    )
+
+    GOOGLE_JWKS_URL: str = (
+        "https://www.googleapis.com/oauth2/v3/certs"
+    )
+
+    GOOGLE_STATE_EXPIRE_MINUTES: int = 10
+
+    GOOGLE_OAUTH_ENCRYPTION_KEY: SecretStr | None = None
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

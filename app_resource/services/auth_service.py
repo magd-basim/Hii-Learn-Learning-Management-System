@@ -170,6 +170,54 @@ class AuthServiceMB:
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
         }
+        
+    def create_authenticated_sessionMB(
+        self,
+        user: UserModelMB,
+        device_name: str | None = None,
+        ip_address: str | None = None,
+    ):
+
+        if not user.is_active:
+
+            raise InactiveUserErrorMB(
+                "Account is inactive"
+            )
+
+        access_token = create_access_tokenMB(user.id)
+
+        refresh_token, jti = create_refresh_tokenMB(user.id)
+
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+        )
+
+        try:
+
+            self.auth_repository.create_refresh_token_recordMB(
+                user_id=user.id,
+                token_hash=hash_refresh_tokenMB(refresh_token),
+                jti=jti,
+                expires_at=expires_at,
+                device_name=device_name,
+                ip_address=ip_address,
+            )
+
+            self.db.commit()
+
+        except Exception:
+
+            self.db.rollback()
+            raise
+
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+            "expires_in": (
+                settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+            ),
+        }
 
     def refresh_user_access_tokenMB(self, refresh_token: str):
 
