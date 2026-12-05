@@ -1,32 +1,78 @@
+
 import logging
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app_resource.core.exceptions import (
-    BusinessErrorMB, UserAlreadyExistsErrorMB, UserNotFoundErrorMB, InvalidCredentialsErrorMB,
-    InactiveUserErrorMB, LockedUserAccountErrorMB,
-    InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB,
-    ExternalAuthConfigurationErrorMB, ExternalAuthStateErrorMB,
-    ExternalAuthTokenErrorMB, ExternalAccountLinkRequiredErrorMB,
-    ExternalAccountNotFoundErrorMB, ExternalAccountUnlinkErrorMB,
-    TwoFactorAlreadyEnabledErrorMB, TwoFactorNotEnabledErrorMB,
-    TwoFactorMethodErrorMB, TwoFactorConfigurationErrorMB,
-    OTPInvalidErrorMB, OTPExpiredErrorMB, OTPAttemptsExceededErrorMB,
-    OTPResendWaitErrorMB, RecoveryCodeInvalidErrorMB,
-)
-
-from app_resource.core.exceptions import (
-    EmailAlreadyVerifiedErrorMB, EmailVerificationTokenInvalidErrorMB, EmailVerificationTokenExpiredErrorMB, EmailVerificationTokenUsedErrorMB,
-    PasswordResetTokenInvalidErrorMB, PasswordResetTokenExpiredErrorMB, PasswordResetTokenUsedErrorMB,
-    InvalidCurrentPasswordErrorMB, EmailSendingErrorMB, PasswordPolicyErrorMB,
+    BusinessErrorMB,
+    UserAlreadyExistsErrorMB,
+    UserNotFoundErrorMB,
+    InvalidCredentialsErrorMB,
+    InactiveUserErrorMB,
+    LockedUserAccountErrorMB,
+    InvalidTokenErrorMB,
+    ExpiredTokenErrorMB,
+    RevokedTokenErrorMB,
+    ExternalAuthConfigurationErrorMB,
+    ExternalAuthStateErrorMB,
+    ExternalAuthTokenErrorMB,
+    ExternalAccountLinkRequiredErrorMB,
+    ExternalAccountNotFoundErrorMB,
+    ExternalAccountUnlinkErrorMB,
+    TwoFactorAlreadyEnabledErrorMB,
+    TwoFactorNotEnabledErrorMB,
+    TwoFactorMethodErrorMB,
+    TwoFactorConfigurationErrorMB,
+    OTPInvalidErrorMB,
+    OTPExpiredErrorMB,
+    OTPAttemptsExceededErrorMB,
+    OTPResendWaitErrorMB,
+    RecoveryCodeInvalidErrorMB,
+    LoginChallengeInvalidErrorMB,
+    EmailAlreadyVerifiedErrorMB,
+    EmailVerificationTokenInvalidErrorMB,
+    EmailVerificationTokenExpiredErrorMB,
+    EmailVerificationTokenUsedErrorMB,
+    PasswordResetTokenInvalidErrorMB,
+    PasswordResetTokenExpiredErrorMB,
+    PasswordResetTokenUsedErrorMB,
+    InvalidCurrentPasswordErrorMB,
+    EmailSendingErrorMB,
+    PasswordPolicyErrorMB,
 )
 
 logger = logging.getLogger(__name__)
+
 
 async def business_error_handler(
     request: Request,
     exc: BusinessErrorMB
 ):
+
+    if isinstance(
+        exc,
+        (
+            LoginChallengeInvalidErrorMB,
+            OTPInvalidErrorMB,
+            OTPExpiredErrorMB,
+            RecoveryCodeInvalidErrorMB,
+        )
+    ):
+
+        logger.warning(
+            "Two-factor authentication failure: %s",
+            type(exc).__name__,
+        )
+
+        return JSONResponse(
+            status_code=401,
+            content={
+                "error": "TwoFactorAuthenticationError",
+                "message": "The verification information is invalid or expired",
+            },
+        )
+
     if isinstance(
         exc,
         (
@@ -44,15 +90,17 @@ async def business_error_handler(
             ExternalAuthTokenErrorMB,
         )
     ):
+
         logger.warning(
             "Authentication business error: %s",
-            str(exc)
+            type(exc).__name__,
         )
+
         return JSONResponse(
             status_code=401,
             content={
                 "error": "AuthenticationError",
-                "message": "Invalid email or password"
+                "message": "Invalid email or password",
             }
         )
 
@@ -130,9 +178,16 @@ async def business_error_handler(
     elif isinstance(exc, UserNotFoundErrorMB):
         status_code = 404
 
-    elif isinstance(exc,(InvalidTokenErrorMB, ExpiredTokenErrorMB, RevokedTokenErrorMB)):
+    elif isinstance(
+        exc,
+        (
+            InvalidTokenErrorMB,
+            ExpiredTokenErrorMB,
+            RevokedTokenErrorMB,
+        )
+    ):
         status_code = 401
-    
+
     elif isinstance(exc, EmailAlreadyVerifiedErrorMB):
         status_code = 409
 
@@ -146,18 +201,18 @@ async def business_error_handler(
         logger.error(
             "Business error: %s",
             str(exc),
-            exc_info=True
+            exc_info=True,
         )
     else:
         logger.warning(
             "Business error: %s",
-            str(exc)
+            str(exc),
         )
 
     return JSONResponse(
         status_code=status_code,
         content={
             "error": type(exc).__name__,
-            "message": str(exc)
+            "message": str(exc),
         },
     )

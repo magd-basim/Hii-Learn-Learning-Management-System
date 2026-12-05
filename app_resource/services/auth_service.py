@@ -1,17 +1,10 @@
+
 from datetime import datetime, timedelta, timezone
-from sqlalchemy.orm import Session
 import hashlib
 import hmac
 import secrets
 
-from app_resource.core.exceptions import (
-    LoginChallengeInvalidErrorMB,
-    TwoFactorMethodErrorMB,
-)
-from app_resource.repositories.otp_repository import OTPRepositoryMB
-from app_resource.repositories.two_factor_repository import TwoFactorRepositoryMB
-from app_resource.services.otp_service import OTPServiceMB
-from app_resource.services.two_factor_service import TwoFactorServiceMB
+from sqlalchemy.orm import Session
 
 from app_resource.core.config import settings
 from app_resource.core.exceptions import (
@@ -22,6 +15,8 @@ from app_resource.core.exceptions import (
     LockedUserAccountErrorMB,
     InvalidTokenErrorMB,
     RevokedTokenErrorMB,
+    LoginChallengeInvalidErrorMB,
+    TwoFactorMethodErrorMB,
 )
 from app_resource.core.security import (
     hash_passwordMB,
@@ -35,8 +30,13 @@ from app_resource.core.security import (
 from app_resource.models.user import UserModelMB
 from app_resource.repositories.user_repository import UserRepositoryMB
 from app_resource.repositories.auth_repository import AuthRepositoryMB
-
+from app_resource.repositories.otp_repository import OTPRepositoryMB
+from app_resource.repositories.two_factor_repository import TwoFactorRepositoryMB
 from app_resource.services.email_verification_service import EmailVerificationServiceMB
+from app_resource.services.otp_service import OTPServiceMB
+from app_resource.services.two_factor_service import TwoFactorServiceMB
+
+
 class AuthServiceMB:
 
     MAX_FAILED_ATTEMPTS = 5
@@ -46,10 +46,8 @@ class AuthServiceMB:
         self.db = db
         self.user_repository = UserRepositoryMB(db)
         self.auth_repository = AuthRepositoryMB(db)
-
         self.otp_repository = OTPRepositoryMB(db)
         self.two_factor_repository = TwoFactorRepositoryMB(db)
-
         self.otp_service = OTPServiceMB(db)
         self.two_factor_service = TwoFactorServiceMB(db)
 
@@ -78,12 +76,13 @@ class AuthServiceMB:
         except Exception:
             self.db.rollback()
             raise
+
         EmailVerificationServiceMB(
             self.db
         ).create_email_verification_requestMB(new_user)
-        
+
         return new_user
-    
+
     def authenticate_userMB(
         self,
         email: str,
@@ -99,11 +98,11 @@ class AuthServiceMB:
             raise InactiveUserErrorMB("Account is inactive")
 
         now = datetime.now(timezone.utc)
-        
+
         if not user.is_verified:
-             raise InvalidCredentialsErrorMB(
-            "Email verification is required"
-    )
+            raise InvalidCredentialsErrorMB(
+                "Email verification is required"
+            )
 
         if user.is_locked:
 
@@ -158,7 +157,6 @@ class AuthServiceMB:
             hashlib.sha256,
         ).hexdigest()
 
-
     def create_two_factor_login_challengeMB(
         self,
         user: UserModelMB,
@@ -193,7 +191,6 @@ class AuthServiceMB:
         )
 
         try:
-
             challenge_record = self.otp_repository.create_login_challengeMB(
                 user_id=user.id,
                 challenge_hash=challenge_hash,
@@ -201,13 +198,11 @@ class AuthServiceMB:
             )
 
             if two_factor_record.method == "email":
-
                 self.otp_service.create_and_send_otpMB(
                     user=user,
                     purpose="login",
                     challenge_id=challenge_record.id,
                 )
-
             else:
                 self.db.commit()
 
@@ -221,10 +216,8 @@ class AuthServiceMB:
             }
 
         except Exception:
-
             self.db.rollback()
             raise
-
 
     def verify_two_factor_login_challengeMB(
         self,
@@ -244,34 +237,36 @@ class AuthServiceMB:
             challenge_token
         )
 
-        challenge_record = self.otp_repository.get_login_challengeMB(
-            challenge_hash
-        )
-
-        if not challenge_record:
-            raise LoginChallengeInvalidErrorMB(
-                "Login challenge is invalid, expired, or already used"
-            )
-
-        user = self.user_repository.get_user_by_idMB(
-            challenge_record.user_id
-        )
-
-        if not user or not user.is_active or user.is_locked:
-            raise LoginChallengeInvalidErrorMB(
-                "Login challenge is invalid"
-            )
-
-        two_factor_record = (
-            self.two_factor_repository.get_user_two_factorMB(user.id)
-        )
-
-        if not two_factor_record or not two_factor_record.is_enabled:
-            raise LoginChallengeInvalidErrorMB(
-                "Two-factor authentication is not enabled"
-            )
-
         try:
+            challenge_record = self.otp_repository.get_login_challengeMB(
+                challenge_hash
+            )
+
+            if not challenge_record:
+                raise LoginChallengeInvalidErrorMB(
+                    "Login challenge is invalid, expired, or already used"
+                )
+
+            user = self.user_repository.get_user_by_idMB(
+                challenge_record.user_id
+            )
+
+            if not user or not user.is_active or user.is_locked:
+                raise LoginChallengeInvalidErrorMB(
+                    "Login challenge is invalid"
+                )
+
+            two_factor_record = (
+                self.two_factor_repository.get_user_two_factorMB(
+                    user.id,
+                    lock=True,
+                )
+            )
+
+            if not two_factor_record or not two_factor_record.is_enabled:
+                raise LoginChallengeInvalidErrorMB(
+                    "Two-factor authentication is not enabled"
+                )
 
             if recovery_code:
 
@@ -295,10 +290,10 @@ class AuthServiceMB:
                     verification_code=code,
                     purpose="login",
                     challenge_id=challenge_record.id,
+                    commit=False,
                 )
 
             else:
-
                 raise TwoFactorMethodErrorMB(
                     "Unsupported two-factor method"
                 )
@@ -307,17 +302,21 @@ class AuthServiceMB:
                 challenge_record
             )
 
-            return self.create_authenticated_sessionMB(
+            session_tokens = self.create_authenticated_sessionMB(
                 user=user,
                 device_name=device_name,
                 ip_address=ip_address,
+                commit=False,
             )
 
-        except Exception:
+            self.db.commit()
 
+            return session_tokens
+
+        except Exception:
             self.db.rollback()
             raise
-    
+
     def login_userMB(
         self,
         email: str,
@@ -346,7 +345,6 @@ class AuthServiceMB:
     ):
 
         if not user.is_active:
-
             raise InactiveUserErrorMB(
                 "Account is inactive"
             )
@@ -360,7 +358,6 @@ class AuthServiceMB:
         )
 
         try:
-
             self.auth_repository.create_refresh_token_recordMB(
                 user_id=user.id,
                 token_hash=hash_refresh_tokenMB(refresh_token),
@@ -376,7 +373,6 @@ class AuthServiceMB:
                 self.db.flush()
 
         except Exception:
-
             self.db.rollback()
             raise
 
@@ -414,7 +410,6 @@ class AuthServiceMB:
 
         try:
             if record.revoked_at is not None:
-
                 self.auth_repository.revoke_all_user_refresh_tokensMB(
                     record.user_id
                 )

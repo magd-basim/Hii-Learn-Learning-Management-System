@@ -1,3 +1,4 @@
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,8 @@ from app_resource.schemas.auth import (
     UserRegisterSchemaMB,
     UserLoginSchemaMB,
     TokenResponseSchemaMB,
+    TwoFactorLoginChallengeResponseSchemaMB,
+    TwoFactorLoginVerifySchemaMB,
     RefreshTokenRequestSchemaMB,
     LogoutResponseSchemaMB,
     UserAuthResponseSchemaMB,
@@ -40,7 +43,10 @@ def register_user_endpointMB(
 
 @router.post(
     "/login",
-    response_model=TokenResponseSchemaMB
+    response_model=(
+        TokenResponseSchemaMB
+        | TwoFactorLoginChallengeResponseSchemaMB
+    )
 )
 def login_user_endpointMB(
     user_data: UserLoginSchemaMB,
@@ -58,6 +64,30 @@ def login_user_endpointMB(
         password=user_data.password,
         device_name=device_name,
         ip_address=ip_address
+    )
+
+
+@router.post(
+    "/login/verify-two-factor",
+    response_model=TokenResponseSchemaMB,
+)
+def verify_two_factor_login_endpointMB(
+    verification_data: TwoFactorLoginVerifySchemaMB,
+    request: Request,
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    auth_service = AuthServiceMB(db)
+
+    device_name = request.headers.get("user-agent")
+    ip_address = request.client.host if request.client else None
+
+    return auth_service.verify_two_factor_login_challengeMB(
+        challenge_token=verification_data.challenge_token,
+        code=verification_data.code,
+        recovery_code=verification_data.recovery_code,
+        device_name=device_name,
+        ip_address=ip_address,
     )
 
 

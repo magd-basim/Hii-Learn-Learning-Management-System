@@ -9,6 +9,7 @@ import pyotp
 import qrcode
 
 from datetime import datetime, timezone
+
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
@@ -40,19 +41,16 @@ class TwoFactorServiceMB:
         encryption_key = settings.TWO_FACTOR_ENCRYPTION_KEY
 
         if not encryption_key:
-
             raise TwoFactorConfigurationErrorMB(
                 "Two-factor encryption key is not configured"
             )
 
         try:
-
             return Fernet(
                 encryption_key.get_secret_value().encode("utf-8")
             )
 
         except Exception as exc:
-
             raise TwoFactorConfigurationErrorMB(
                 "Invalid two-factor encryption key"
             ) from exc
@@ -68,7 +66,6 @@ class TwoFactorServiceMB:
     def decrypt_totp_secretMB(self, encrypted_secret: str):
 
         try:
-
             decrypted_secret = self.get_fernetMB().decrypt(
                 encrypted_secret.encode("utf-8")
             )
@@ -76,7 +73,6 @@ class TwoFactorServiceMB:
             return decrypted_secret.decode("utf-8")
 
         except InvalidToken as exc:
-
             raise TwoFactorConfigurationErrorMB(
                 "Unable to decrypt TOTP secret"
             ) from exc
@@ -88,13 +84,11 @@ class TwoFactorServiceMB:
         )
 
         if not record or not record.is_enabled:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor authentication is not enabled"
             )
 
         if record.method != "email":
-
             raise TwoFactorMethodErrorMB(
                 "Email OTP is not the configured method"
             )
@@ -103,7 +97,6 @@ class TwoFactorServiceMB:
             user=user,
             purpose="disable_2fa",
         )
-
 
     def generate_totp_setupMB(self, user):
 
@@ -114,7 +107,6 @@ class TwoFactorServiceMB:
         )
 
         if existing_record and existing_record.is_enabled:
-
             raise TwoFactorAlreadyEnabledErrorMB(
                 "Two-factor authentication is already enabled"
             )
@@ -126,9 +118,7 @@ class TwoFactorServiceMB:
         )
 
         try:
-
             if existing_record:
-
                 self.two_factor_repository.update_two_factorMB(
                     existing_record,
                     {
@@ -136,11 +126,10 @@ class TwoFactorServiceMB:
                         "secret_encrypted": encrypted_secret,
                         "is_enabled": False,
                         "enabled_at": None,
+                        "last_totp_counter": None,
                     },
                 )
-
             else:
-
                 self.two_factor_repository.create_two_factorMB(
                     user_id=user.id,
                     method="totp",
@@ -150,7 +139,6 @@ class TwoFactorServiceMB:
             self.db.commit()
 
         except Exception:
-
             self.db.rollback()
             raise
 
@@ -189,15 +177,12 @@ class TwoFactorServiceMB:
         )
 
         if existing_record and existing_record.is_enabled:
-
             raise TwoFactorAlreadyEnabledErrorMB(
                 "Two-factor authentication is already enabled"
             )
 
         try:
-
             if existing_record:
-
                 self.two_factor_repository.update_two_factorMB(
                     existing_record,
                     {
@@ -205,11 +190,10 @@ class TwoFactorServiceMB:
                         "secret_encrypted": None,
                         "is_enabled": False,
                         "enabled_at": None,
+                        "last_totp_counter": None,
                     },
                 )
-
             else:
-
                 self.two_factor_repository.create_two_factorMB(
                     user_id=user.id,
                     method="email",
@@ -218,7 +202,6 @@ class TwoFactorServiceMB:
             self.db.commit()
 
         except Exception:
-
             self.db.rollback()
             raise
 
@@ -270,17 +253,16 @@ class TwoFactorServiceMB:
     ):
 
         record = self.two_factor_repository.get_user_two_factorMB(
-            user.id
+            user.id,
+            lock=True,
         )
 
         if not record:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor setup has not been started"
             )
 
         if record.is_enabled:
-
             raise TwoFactorAlreadyEnabledErrorMB(
                 "Two-factor authentication is already enabled"
             )
@@ -296,32 +278,21 @@ class TwoFactorServiceMB:
         elif record.method == "totp":
 
             if not record.secret_encrypted:
-
                 raise TwoFactorConfigurationErrorMB(
                     "TOTP secret is missing"
                 )
 
-            secret = self.decrypt_totp_secretMB(
-                record.secret_encrypted
+            self.verify_totp_codeMB(
+                record,
+                verification_code,
             )
 
-            if not pyotp.TOTP(secret).verify(
-                verification_code,
-                valid_window=1,
-            ):
-
-                raise OTPInvalidErrorMB(
-                    "Invalid authenticator code"
-                )
-
         else:
-
             raise TwoFactorMethodErrorMB(
                 "Unsupported two-factor method"
             )
 
         try:
-
             self.two_factor_repository.update_two_factorMB(
                 record,
                 {
@@ -342,9 +313,61 @@ class TwoFactorServiceMB:
             }
 
         except Exception:
-
             self.db.rollback()
             raise
+
+    def verify_totp_codeMB(
+        self,
+        record,
+        verification_code: str,
+    ):
+
+        if not record.secret_encrypted:
+            raise TwoFactorConfigurationErrorMB(
+                "TOTP secret is missing"
+            )
+
+        secret = self.decrypt_totp_secretMB(
+            record.secret_encrypted
+        )
+
+        totp = pyotp.TOTP(secret)
+
+        now = datetime.now(timezone.utc)
+
+        current_counter = totp.timecode(now)
+
+        last_counter = record.last_totp_counter
+
+        for counter in (
+            current_counter - 1,
+            current_counter,
+            current_counter + 1,
+        ):
+
+            if counter < 0:
+                continue
+
+            expected_code = totp.generate_otp(counter)
+
+            if not hmac.compare_digest(
+                expected_code,
+                verification_code,
+            ):
+                continue
+
+            if last_counter is not None and counter <= last_counter:
+                raise OTPInvalidErrorMB(
+                    "Authenticator code has already been used"
+                )
+
+            record.last_totp_counter = counter
+
+            return True
+
+        raise OTPInvalidErrorMB(
+            "Invalid authenticator code"
+        )
 
     def verify_totpMB(
         self,
@@ -353,35 +376,24 @@ class TwoFactorServiceMB:
     ):
 
         record = self.two_factor_repository.get_user_two_factorMB(
-            user_id
+            user_id,
+            lock=True,
         )
 
         if not record or not record.is_enabled:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor authentication is not enabled"
             )
 
         if record.method != "totp" or not record.secret_encrypted:
-
             raise TwoFactorMethodErrorMB(
                 "TOTP authentication is not configured"
             )
 
-        secret = self.decrypt_totp_secretMB(
-            record.secret_encrypted
-        )
-
-        if not pyotp.TOTP(secret).verify(
+        return self.verify_totp_codeMB(
+            record,
             verification_code,
-            valid_window=1,
-        ):
-
-            raise OTPInvalidErrorMB(
-                "Invalid authenticator code"
-            )
-
-        return True
+        )
 
     def verify_email_otpMB(
         self,
@@ -389,20 +401,20 @@ class TwoFactorServiceMB:
         verification_code: str,
         purpose: str = "login",
         challenge_id: int | None = None,
+        commit: bool = True,
     ):
 
         record = self.two_factor_repository.get_user_two_factorMB(
-            user.id
+            user.id,
+            lock=True,
         )
 
         if not record or not record.is_enabled:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor authentication is not enabled"
             )
 
         if record.method != "email":
-
             raise TwoFactorMethodErrorMB(
                 "Email OTP is not the configured method"
             )
@@ -412,6 +424,7 @@ class TwoFactorServiceMB:
             purpose=purpose,
             code=verification_code,
             challenge_id=challenge_id,
+            commit=commit,
         )
 
     def verify_recovery_codeMB(
@@ -429,32 +442,29 @@ class TwoFactorServiceMB:
             hashlib.sha256,
         ).hexdigest()
 
-        record = (
-            self.two_factor_repository.get_recovery_codeMB(
-                user_id=user_id,
-                code_hash=code_hash,
-            )
+        record = self.two_factor_repository.get_recovery_codeMB(
+            user_id=user_id,
+            code_hash=code_hash,
         )
 
         if not record:
-
             raise RecoveryCodeInvalidErrorMB(
                 "Invalid or already used recovery code"
             )
 
         try:
+            self.two_factor_repository.mark_recovery_code_as_usedMB(
+                record
+            )
 
-           self.two_factor_repository.mark_recovery_code_as_usedMB(
-           record
-           )
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
 
-           if commit:
-           self.db.commit()
-
-           return True
+            return True
 
         except Exception:
-
             self.db.rollback()
             raise
 
@@ -465,24 +475,22 @@ class TwoFactorServiceMB:
     ):
 
         record = self.two_factor_repository.get_user_two_factorMB(
-            user.id
+            user.id,
+            lock=True,
         )
 
         if not record or not record.is_enabled:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor authentication is not enabled"
             )
 
         if record.method == "totp":
-
             self.verify_totpMB(
                 user_id=user.id,
                 verification_code=verification_code,
             )
 
         elif record.method == "email":
-
             self.verify_email_otpMB(
                 user=user,
                 verification_code=verification_code,
@@ -490,13 +498,11 @@ class TwoFactorServiceMB:
             )
 
         else:
-
             raise TwoFactorMethodErrorMB(
                 "Unsupported two-factor method"
             )
 
         try:
-
             self.two_factor_repository.delete_user_recovery_codesMB(
                 user.id
             )
@@ -512,24 +518,22 @@ class TwoFactorServiceMB:
             }
 
         except Exception:
-
             self.db.rollback()
             raise
 
     def regenerate_recovery_codesMB(self, user):
 
         record = self.two_factor_repository.get_user_two_factorMB(
-            user.id
+            user.id,
+            lock=True,
         )
 
         if not record or not record.is_enabled:
-
             raise TwoFactorNotEnabledErrorMB(
                 "Two-factor authentication is not enabled"
             )
 
         try:
-
             recovery_codes = self.generate_recovery_codesMB(
                 user.id
             )
@@ -541,6 +545,5 @@ class TwoFactorServiceMB:
             }
 
         except Exception:
-
             self.db.rollback()
             raise

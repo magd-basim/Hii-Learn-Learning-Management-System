@@ -1,4 +1,6 @@
 
+from datetime import datetime, timezone
+
 from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
 
@@ -12,17 +14,17 @@ class TwoFactorRepositoryMB:
         self.db = db
 
     def get_user_two_factorMB(
-      self,
-       user_id: int,
-       lock: bool = False,
-       ):
+        self,
+        user_id: int,
+        lock: bool = False,
+    ):
 
         statement = select(TwoFactorAuthModelMB).where(
-           TwoFactorAuthModelMB.user_id == user_id
-    )
+            TwoFactorAuthModelMB.user_id == user_id
+        )
 
         if lock:
-          statement = statement.with_for_update()
+            statement = statement.with_for_update()
 
         return self.db.scalar(statement)
 
@@ -111,8 +113,6 @@ class TwoFactorRepositoryMB:
         return self.db.scalar(statement)
 
     def mark_recovery_code_as_usedMB(self, record):
-
-        from datetime import datetime, timezone
 
         record.used_at = datetime.now(timezone.utc)
 

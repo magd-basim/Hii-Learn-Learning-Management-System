@@ -133,6 +133,7 @@ class OTPServiceMB:
         purpose: str,
         code: str,
         challenge_id: int | None = None,
+        commit: bool = True,
     ):
 
         record = self.otp_repository.get_latest_active_otpMB(
@@ -142,7 +143,6 @@ class OTPServiceMB:
         )
 
         if not record:
-
             raise OTPExpiredErrorMB(
                 "OTP is invalid, expired, or already used"
             )
@@ -171,6 +171,8 @@ class OTPServiceMB:
                 record
             )
 
+            # Persist failed attempts even when login verification
+            # is being performed inside a larger transaction.
             self.db.commit()
 
             raise OTPInvalidErrorMB(
@@ -183,7 +185,10 @@ class OTPServiceMB:
                 record
             )
 
-            self.db.commit()
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
 
             return True
 

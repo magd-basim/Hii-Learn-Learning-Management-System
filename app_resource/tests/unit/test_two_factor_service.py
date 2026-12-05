@@ -1,12 +1,13 @@
-from cryptography.fernet import Fernet
-from pydantic import SecretStr
-from app_resource.core.config import settings
-from app_resource.core.exceptions import OTPInvalidErrorMB
+
 from unittest.mock import Mock
 
 import pyotp
 import pytest
 
+from cryptography.fernet import Fernet
+from pydantic import SecretStr
+
+from app_resource.core.config import settings
 from app_resource.core.exceptions import (
     OTPInvalidErrorMB,
     TwoFactorNotEnabledErrorMB,
@@ -16,19 +17,20 @@ from app_resource.services.two_factor_service import (
 )
 
 
-def test_totp_secret_encryption_and_decryptionMB(
-    monkeypatch,
-):
-
-    from cryptography.fernet import Fernet
-    from pydantic import SecretStr
-    from app_resource.core.config import settings
+def set_encryption_keyMB(monkeypatch):
 
     monkeypatch.setattr(
         settings,
         "TWO_FACTOR_ENCRYPTION_KEY",
         SecretStr(Fernet.generate_key().decode()),
     )
+
+
+def test_totp_secret_encryption_and_decryptionMB(
+    monkeypatch,
+):
+
+    set_encryption_keyMB(monkeypatch)
 
     service = TwoFactorServiceMB(Mock())
 
@@ -50,15 +52,7 @@ def test_totp_verification_successMB(
     monkeypatch,
 ):
 
-    from cryptography.fernet import Fernet
-    from pydantic import SecretStr
-    from app_resource.core.config import settings
-
-    monkeypatch.setattr(
-        settings,
-        "TWO_FACTOR_ENCRYPTION_KEY",
-        SecretStr(Fernet.generate_key().decode()),
-    )
+    set_encryption_keyMB(monkeypatch)
 
     service = TwoFactorServiceMB(Mock())
 
@@ -73,6 +67,7 @@ def test_totp_verification_successMB(
     record.is_enabled = True
     record.method = "totp"
     record.secret_encrypted = encrypted_secret
+    record.last_totp_counter = None
 
     service.two_factor_repository.get_user_two_factorMB = (
         Mock(return_value=record)
@@ -90,15 +85,7 @@ def test_totp_verification_fails_for_invalid_codeMB(
     monkeypatch,
 ):
 
-    from cryptography.fernet import Fernet
-    from pydantic import SecretStr
-    from app_resource.core.config import settings
-
-    monkeypatch.setattr(
-        settings,
-        "TWO_FACTOR_ENCRYPTION_KEY",
-        SecretStr(Fernet.generate_key().decode()),
-    )
+    set_encryption_keyMB(monkeypatch)
 
     service = TwoFactorServiceMB(Mock())
 
@@ -111,6 +98,7 @@ def test_totp_verification_fails_for_invalid_codeMB(
     record.secret_encrypted = service.encrypt_totp_secretMB(
         secret
     )
+    record.last_totp_counter = None
 
     service.two_factor_repository.get_user_two_factorMB = (
         Mock(return_value=record)
@@ -139,22 +127,22 @@ def test_totp_verification_requires_enabled_2faMB():
             verification_code="123456",
         )
 
+
 def test_totp_code_cannot_be_reusedMB(monkeypatch):
 
-    monkeypatch.setattr(
-        settings,
-        "TWO_FACTOR_ENCRYPTION_KEY",
-        SecretStr(Fernet.generate_key().decode()),
-    )
+    set_encryption_keyMB(monkeypatch)
 
     service = TwoFactorServiceMB(Mock())
 
     secret = pyotp.random_base32()
 
     record = Mock()
+
     record.is_enabled = True
     record.method = "totp"
-    record.secret_encrypted = service.encrypt_totp_secretMB(secret)
+    record.secret_encrypted = service.encrypt_totp_secretMB(
+        secret
+    )
     record.last_totp_counter = None
 
     code = pyotp.TOTP(secret).now()
@@ -170,12 +158,11 @@ def test_totp_code_cannot_be_reusedMB(monkeypatch):
             record,
             code,
         )
+
+
 def test_recovery_code_hash_is_not_plain_textMB(
     monkeypatch,
 ):
-
-    from pydantic import SecretStr
-    from app_resource.core.config import settings
 
     monkeypatch.setattr(
         settings,
