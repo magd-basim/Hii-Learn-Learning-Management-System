@@ -1,4 +1,7 @@
-
+from cryptography.fernet import Fernet
+from pydantic import SecretStr
+from app_resource.core.config import settings
+from app_resource.core.exceptions import OTPInvalidErrorMB
 from unittest.mock import Mock
 
 import pyotp
@@ -136,7 +139,37 @@ def test_totp_verification_requires_enabled_2faMB():
             verification_code="123456",
         )
 
+def test_totp_code_cannot_be_reusedMB(monkeypatch):
 
+    monkeypatch.setattr(
+        settings,
+        "TWO_FACTOR_ENCRYPTION_KEY",
+        SecretStr(Fernet.generate_key().decode()),
+    )
+
+    service = TwoFactorServiceMB(Mock())
+
+    secret = pyotp.random_base32()
+
+    record = Mock()
+    record.is_enabled = True
+    record.method = "totp"
+    record.secret_encrypted = service.encrypt_totp_secretMB(secret)
+    record.last_totp_counter = None
+
+    code = pyotp.TOTP(secret).now()
+
+    assert service.verify_totp_codeMB(
+        record,
+        code,
+    ) is True
+
+    with pytest.raises(OTPInvalidErrorMB):
+
+        service.verify_totp_codeMB(
+            record,
+            code,
+        )
 def test_recovery_code_hash_is_not_plain_textMB(
     monkeypatch,
 ):

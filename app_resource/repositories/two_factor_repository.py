@@ -11,11 +11,18 @@ class TwoFactorRepositoryMB:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_user_two_factorMB(self, user_id: int):
+    def get_user_two_factorMB(
+      self,
+       user_id: int,
+       lock: bool = False,
+       ):
 
         statement = select(TwoFactorAuthModelMB).where(
-            TwoFactorAuthModelMB.user_id == user_id
-        )
+           TwoFactorAuthModelMB.user_id == user_id
+    )
+
+        if lock:
+          statement = statement.with_for_update()
 
         return self.db.scalar(statement)
 

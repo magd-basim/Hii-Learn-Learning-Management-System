@@ -418,6 +418,7 @@ class TwoFactorServiceMB:
         self,
         user_id: int,
         recovery_code: str,
+        commit: bool = True,
     ):
 
         secret = settings.EMAIL_OTP_SECRET.get_secret_value()
@@ -443,13 +444,14 @@ class TwoFactorServiceMB:
 
         try:
 
-            self.two_factor_repository.mark_recovery_code_as_usedMB(
-                record
-            )
+           self.two_factor_repository.mark_recovery_code_as_usedMB(
+           record
+           )
 
-            self.db.commit()
+           if commit:
+           self.db.commit()
 
-            return True
+           return True
 
         except Exception:
 

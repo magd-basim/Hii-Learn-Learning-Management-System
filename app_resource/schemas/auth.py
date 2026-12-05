@@ -34,3 +34,19 @@ class UserAuthResponseSchemaMB(BaseModel):
     email: EmailStr
     first_name: str
     last_name: str
+
+class TwoFactorLoginVerifySchemaMB(BaseModel):
+
+    challenge_token: str = Field(min_length=20, max_length=200)
+
+    code: str | None = Field(
+        default=None,
+        min_length=6,
+        max_length=6,
+    )
+
+    recovery_code: str | None = Field(
+        default=None,
+        min_length=5,
+        max_length=100,
+    )

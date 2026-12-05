@@ -608,12 +608,11 @@ class ExternalAuthServiceMB:
                 "linked": True,
             }
 
-        tokens = self.auth_service.create_authenticated_sessionMB(
-            user,
-            device_name=device_name,
-            ip_address=ip_address,
+        tokens = self.auth_service.create_two_factor_login_challengeMB(
+        user=user,
+        device_name=device_name,
+        ip_address=ip_address,
         )
-
         return {
             "message": "Google login successful",
             "linked": False,

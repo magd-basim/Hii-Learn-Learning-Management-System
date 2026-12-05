@@ -19,15 +19,13 @@ class ExternalLoginResponseSchemaMB(BaseModel):
 class ExternalAccountResponseSchemaMB(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
-
     id: int
-
     provider: str
-
     provider_email: str
-
     created_at: datetime
-
+    requires_two_factor: bool = False
+    challenge_token: str | None = None
+    method: str | None = None
 
 class ExternalAccountUnlinkSchemaMB(BaseModel):
 

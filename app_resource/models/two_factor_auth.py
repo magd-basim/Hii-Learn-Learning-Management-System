@@ -62,3 +62,8 @@ class TwoFactorAuthModelMB(Base):
         onupdate=func.now(),
         nullable=False,
     )
+    
+    last_totp_counter: Mapped[int | None] = mapped_column(
+    Integer,
+    nullable=True,
+)

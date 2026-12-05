@@ -131,3 +131,7 @@ class TwoFactorConfigurationErrorMB(BusinessErrorMB):
 class RecoveryCodeInvalidErrorMB(BusinessErrorMB):
     pass
 
+class LoginChallengeInvalidErrorMB(BusinessErrorMB):
+    pass
+
+
