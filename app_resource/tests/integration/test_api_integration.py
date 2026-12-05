@@ -20,11 +20,26 @@ def test_openapi_documentation(client):
 
     data = response.json()
 
-    assert "/api/v1/auth/register" in data["paths"]
-    assert "/api/v1/auth/login" in data["paths"]
-    assert "/api/v1/auth/refresh" in data["paths"]
-    assert "/api/v1/users/me" in data["paths"]
-    
+    expected_paths = [
+        "/api/v1/auth/register",
+        "/api/v1/auth/login",
+        "/api/v1/auth/refresh",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/logout-all",
+        "/api/v1/users/me",
+        "/api/v1/auth/email-verification/send",
+        "/api/v1/auth/email-verification/confirm",
+        "/api/v1/auth/email-verification/resend",
+        "/api/v1/auth/password/forgot",
+        "/api/v1/auth/password/reset",
+        "/api/v1/auth/password/change",
+    ]
+
+    for path in expected_paths:
+
+        assert path in data["paths"]
+
+
 def test_cors_preflight(client):
 
     response = client.options(

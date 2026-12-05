@@ -1,5 +1,4 @@
-
-def create_authenticated_user(client):
+def create_authenticated_user(client, mark_user_verifiedMB):
 
     client.post(
         "/api/v1/auth/register",
@@ -12,6 +11,8 @@ def create_authenticated_user(client):
         }
     )
 
+    mark_user_verifiedMB("student01@example.com")
+
     login = client.post(
         "/api/v1/auth/login",
         json={
@@ -23,9 +24,9 @@ def create_authenticated_user(client):
     return login.json()["access_token"]
 
 
-def test_get_current_user(client):
+def test_get_current_user(client, mark_user_verifiedMB):
 
-    token = create_authenticated_user(client)
+    token = create_authenticated_user(client, mark_user_verifiedMB)
 
     response = client.get(
         "/api/v1/users/me",
@@ -36,9 +37,9 @@ def test_get_current_user(client):
     assert response.json()["email"] == "student01@example.com"
 
 
-def test_update_current_user(client):
+def test_update_current_user(client, mark_user_verifiedMB):
 
-    token = create_authenticated_user(client)
+    token = create_authenticated_user(client, mark_user_verifiedMB)
 
     response = client.put(
         "/api/v1/users/me",
@@ -53,9 +54,9 @@ def test_update_current_user(client):
     assert response.json()["first_name"] == "Mohammed"
 
 
-def test_update_user_profile(client):
+def test_update_user_profile(client, mark_user_verifiedMB):
 
-    token = create_authenticated_user(client)
+    token = create_authenticated_user(client, mark_user_verifiedMB)
 
     response = client.put(
         "/api/v1/users/me/profile",
@@ -75,3 +76,51 @@ def test_get_user_without_token(client):
     response = client.get("/api/v1/users/me")
 
     assert response.status_code == 401
+
+
+def test_get_user_by_id(client, mark_user_verifiedMB):
+
+    token = create_authenticated_user(client, mark_user_verifiedMB)
+
+    current_user_response = client.get(
+        "/api/v1/users/me",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    user_id = current_user_response.json()["id"]
+
+    response = client.get(
+        f"/api/v1/users/{user_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == user_id
+
+
+def test_get_user_by_id_without_authentication(client):
+
+    response = client.get("/api/v1/users/1")
+
+    assert response.status_code == 401
+
+
+def test_update_current_user_with_invalid_data(client, mark_user_verifiedMB):
+
+    token = create_authenticated_user(client, mark_user_verifiedMB)
+
+    response = client.put(
+        "/api/v1/users/me",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+        json={
+            "first_name": "",
+        },
+    )
+
+    assert response.status_code == 422

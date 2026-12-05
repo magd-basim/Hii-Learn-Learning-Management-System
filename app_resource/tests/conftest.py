@@ -8,7 +8,7 @@ from app_resource.database.database import get_db_sessionMB
 from app_resource.main import app
 from app_resource.services.email_service import EmailServiceMB
 import app_resource.models
-
+from app_resource.models.user import UserModelMB
 
 test_engine = create_engine(
     settings.TEST_DATABASE_URL,
@@ -23,7 +23,8 @@ TestingSessionLocal = sessionmaker(
     bind=test_engine,
     autoflush=False,
     autocommit=False,
-    expire_on_commit=False
+    expire_on_commit=False,
+    join_transaction_mode="create_savepoint"
 )
 
 
@@ -54,9 +55,26 @@ def db_session():
 
     connection.close()
 
+@pytest.fixture
+def mark_user_verifiedMB(db_session):
+
+    def mark_verified(email: str):
+
+        user = db_session.query(UserModelMB).filter(
+            UserModelMB.email == email
+        ).first()
+
+        assert user is not None, f"Test user not found: {email}"
+
+        user.is_verified = True
+        db_session.flush()
+
+        return user
+
+    return mark_verified
 
 @pytest.fixture()
-def client(db_session):
+def client(db_session, disable_real_email_delivery):
 
     def override_get_db():
 
@@ -69,7 +87,7 @@ def client(db_session):
 
     app.dependency_overrides.clear()
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def disable_real_email_delivery(monkeypatch):
     def mock_send_email(self, recipient, subject, body):
         return None

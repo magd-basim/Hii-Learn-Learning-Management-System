@@ -1,5 +1,4 @@
-
-def create_login_session(client):
+def create_login_session(client, mark_user_verifiedMB):
 
     client.post(
         "/api/v1/auth/register",
@@ -12,6 +11,9 @@ def create_login_session(client):
         }
     )
 
+    # 1. تفعيل البريد هنا قبل طلب تسجيل الدخول
+    mark_user_verifiedMB("student01@example.com")
+
     response = client.post(
         "/api/v1/auth/login",
         json={
@@ -23,9 +25,10 @@ def create_login_session(client):
     return response.json()
 
 
-def test_successful_token_refresh(client):
+# 2. استقبال mark_user_verifiedMB وتمريرها للدالة المساعدة
+def test_successful_token_refresh(client, mark_user_verifiedMB):
 
-    tokens = create_login_session(client)
+    tokens = create_login_session(client, mark_user_verifiedMB)
 
     response = client.post(
         "/api/v1/auth/refresh",
@@ -42,9 +45,10 @@ def test_successful_token_refresh(client):
     assert new_tokens["refresh_token"] != tokens["refresh_token"]
 
 
-def test_old_refresh_token_reuse(client):
+# 3. استقبال mark_user_verifiedMB وتمريرها للدالة المساعدة
+def test_old_refresh_token_reuse(client, mark_user_verifiedMB):
 
-    tokens = create_login_session(client)
+    tokens = create_login_session(client, mark_user_verifiedMB)
 
     client.post(
         "/api/v1/auth/refresh",

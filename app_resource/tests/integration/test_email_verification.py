@@ -1,4 +1,5 @@
-
+from app_resource.core.security import create_access_tokenMB
+from app_resource.models.user import UserModelMB
 from app_resource.services.email_service import EmailServiceMB
 
 
@@ -33,19 +34,6 @@ def register_user_and_capture_verification_token(
     assert response.status_code == 201
 
     return captured_tokens[0]
-
-
-def login_user(client):
-
-    response = client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": "emailstudent@example.com",
-            "password": "StrongPassword123!",
-        },
-    )
-
-    return response.json()["access_token"]
 
 
 def test_confirm_email_verification_successfully(
@@ -114,6 +102,7 @@ def test_send_email_verification_requires_authentication(client):
 def test_send_email_verification_successfully(
     client,
     monkeypatch,
+    db_session,
 ):
 
     register_user_and_capture_verification_token(
@@ -121,7 +110,11 @@ def test_send_email_verification_successfully(
         monkeypatch,
     )
 
-    access_token = login_user(client)
+    user = db_session.query(UserModelMB).filter(
+        UserModelMB.email == "emailstudent@example.com"
+    ).first()
+
+    access_token = create_access_tokenMB(user.id)
 
     sent_tokens = []
 
@@ -150,6 +143,7 @@ def test_send_email_verification_successfully(
 def test_resend_email_verification_successfully(
     client,
     monkeypatch,
+    db_session,
 ):
 
     register_user_and_capture_verification_token(
@@ -157,7 +151,11 @@ def test_resend_email_verification_successfully(
         monkeypatch,
     )
 
-    access_token = login_user(client)
+    user = db_session.query(UserModelMB).filter(
+        UserModelMB.email == "emailstudent@example.com"
+    ).first()
+
+    access_token = create_access_tokenMB(user.id)
 
     sent_tokens = []
 

@@ -1,4 +1,4 @@
-def create_login_session(client):
+def create_login_session(client, mark_user_verifiedMB):
 
     client.post(
         "/api/v1/auth/register",
@@ -11,6 +11,8 @@ def create_login_session(client):
         }
     )
 
+    mark_user_verifiedMB("student01@example.com")
+
     response = client.post(
         "/api/v1/auth/login",
         json={
@@ -22,9 +24,9 @@ def create_login_session(client):
     return response.json()
 
 
-def test_successful_logout(client):
+def test_successful_logout(client, mark_user_verifiedMB):
 
-    tokens = create_login_session(client)
+    tokens = create_login_session(client, mark_user_verifiedMB)
 
     response = client.post(
         "/api/v1/auth/logout",
@@ -34,9 +36,9 @@ def test_successful_logout(client):
     assert response.status_code == 200
 
 
-def test_refresh_after_logout(client):
+def test_refresh_after_logout(client, mark_user_verifiedMB):
 
-    tokens = create_login_session(client)
+    tokens = create_login_session(client, mark_user_verifiedMB)
 
     client.post(
         "/api/v1/auth/logout",
@@ -51,9 +53,9 @@ def test_refresh_after_logout(client):
     assert response.status_code == 401
 
 
-def test_logout_all_sessions(client):
+def test_logout_all_sessions(client, mark_user_verifiedMB):
 
-    tokens = create_login_session(client)
+    tokens = create_login_session(client, mark_user_verifiedMB)
 
     response = client.post(
         "/api/v1/auth/logout-all",
