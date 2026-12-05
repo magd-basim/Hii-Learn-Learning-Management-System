@@ -1,8 +1,8 @@
-
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import secrets
+import uuid
 
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ from app_resource.repositories.two_factor_repository import TwoFactorRepositoryM
 from app_resource.services.email_verification_service import EmailVerificationServiceMB
 from app_resource.services.otp_service import OTPServiceMB
 from app_resource.services.two_factor_service import TwoFactorServiceMB
+from app_resource.services.session_service import SessionServiceMB
 
 
 class AuthServiceMB:
@@ -50,6 +51,7 @@ class AuthServiceMB:
         self.two_factor_repository = TwoFactorRepositoryMB(db)
         self.otp_service = OTPServiceMB(db)
         self.two_factor_service = TwoFactorServiceMB(db)
+        self.session_service = SessionServiceMB(db)
 
     def register_userMB(self, user_data):
 
@@ -67,7 +69,7 @@ class AuthServiceMB:
                 "email": user_data.email,
                 "hashed_password": hashed_password,
                 "first_name": user_data.first_name,
-                "last_name": user_data.last_name
+                "last_name": user_data.last_name,
             })
 
             self.db.commit()
@@ -86,7 +88,7 @@ class AuthServiceMB:
     def authenticate_userMB(
         self,
         email: str,
-        password: str
+        password: str,
     ) -> UserModelMB:
 
         user = self.user_repository.get_user_by_emailMB(email)
@@ -115,7 +117,7 @@ class AuthServiceMB:
 
         if not user.hashed_password or not verify_passwordMB(
             password,
-            user.hashed_password
+            user.hashed_password,
         ):
 
             user.failed_login_attempts += 1
@@ -349,15 +351,30 @@ class AuthServiceMB:
                 "Account is inactive"
             )
 
-        access_token = create_access_tokenMB(user.id)
-
-        refresh_token, jti = create_refresh_tokenMB(user.id)
-
-        expires_at = datetime.now(timezone.utc) + timedelta(
-            days=settings.REFRESH_TOKEN_EXPIRE_DAYS
-        )
-
         try:
+            session_record = self.session_service.create_user_sessionMB(
+                user_id=user.id,
+                device_name=device_name,
+                ip_address=ip_address,
+            )
+
+            token_family_id = str(uuid.uuid4())
+
+            access_token = create_access_tokenMB(
+                user.id,
+                session_id=session_record.session_key,
+            )
+
+            refresh_token, jti = create_refresh_tokenMB(
+                user.id,
+                session_id=session_record.session_key,
+                token_family_id=token_family_id,
+            )
+
+            expires_at = datetime.now(timezone.utc) + timedelta(
+                days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+            )
+
             self.auth_repository.create_refresh_token_recordMB(
                 user_id=user.id,
                 token_hash=hash_refresh_tokenMB(refresh_token),
@@ -365,6 +382,8 @@ class AuthServiceMB:
                 expires_at=expires_at,
                 device_name=device_name,
                 ip_address=ip_address,
+                session_id=session_record.session_key,
+                token_family_id=token_family_id,
             )
 
             if commit:
@@ -410,9 +429,35 @@ class AuthServiceMB:
 
         try:
             if record.revoked_at is not None:
-                self.auth_repository.revoke_all_user_refresh_tokensMB(
-                    record.user_id
-                )
+
+                if record.token_family_id:
+                    self.auth_repository.revoke_refresh_tokens_by_familyMB(
+                        record.token_family_id
+                    )
+
+                elif record.session_id:
+                    self.auth_repository.revoke_refresh_tokens_by_sessionMB(
+                        record.session_id
+                    )
+
+                else:
+                    self.auth_repository.revoke_all_user_refresh_tokensMB(
+                        record.user_id
+                    )
+
+                if record.session_id:
+                    session_record = (
+                        self.session_service.session_repository
+                        .get_session_by_keyMB(
+                            record.session_id,
+                            lock=True,
+                        )
+                    )
+
+                    if session_record:
+                        self.session_service.session_repository.revoke_sessionMB(
+                            session_record
+                        )
 
                 self.db.commit()
 
@@ -433,9 +478,65 @@ class AuthServiceMB:
             if user.is_locked:
                 raise LockedUserAccountErrorMB("Account is locked")
 
-            new_access_token = create_access_tokenMB(user.id)
+            session_record = None
 
-            new_refresh_token, new_jti = create_refresh_tokenMB(user.id)
+            if record.session_id:
+                session_record = self.session_service.get_active_sessionMB(
+                    record.session_id,
+                    user_id=user.id,
+                    lock=True,
+                )
+
+                if not session_record:
+                    raise RevokedTokenErrorMB(
+                        "User session is no longer active"
+                    )
+
+            else:
+                session_record = self.session_service.create_user_sessionMB(
+                    user_id=user.id,
+                    device_name=record.device_name,
+                    ip_address=record.ip_address,
+                )
+
+                record.session_id = session_record.session_key
+
+            token_family_id = (
+                record.token_family_id or str(uuid.uuid4())
+            )
+
+            record.token_family_id = token_family_id
+
+            token_session_id = payload.get("sid")
+
+            if (
+                token_session_id is not None
+                and token_session_id != record.session_id
+            ):
+                raise InvalidTokenErrorMB(
+                    "Refresh token session mismatch"
+                )
+
+            payload_family_id = payload.get("family_id")
+
+            if (
+                payload_family_id is not None
+                and payload_family_id != token_family_id
+            ):
+                raise InvalidTokenErrorMB(
+                    "Refresh token family mismatch"
+                )
+
+            new_access_token = create_access_tokenMB(
+                user.id,
+                session_id=session_record.session_key,
+            )
+
+            new_refresh_token, new_jti = create_refresh_tokenMB(
+                user.id,
+                session_id=session_record.session_key,
+                token_family_id=token_family_id,
+            )
 
             expires_at = datetime.now(timezone.utc) + timedelta(
                 days=settings.REFRESH_TOKEN_EXPIRE_DAYS
@@ -445,12 +546,20 @@ class AuthServiceMB:
                 user_id=user.id,
                 token_hash=hash_refresh_tokenMB(new_refresh_token),
                 jti=new_jti,
-                expires_at=expires_at
+                expires_at=expires_at,
+                device_name=record.device_name,
+                ip_address=record.ip_address,
+                session_id=session_record.session_key,
+                token_family_id=token_family_id,
             )
 
             self.auth_repository.replace_refresh_tokenMB(
                 record,
-                new_record
+                new_record,
+            )
+
+            self.session_service.update_session_activityMB(
+                session_record
             )
 
             self.db.commit()
@@ -459,7 +568,7 @@ class AuthServiceMB:
                 "access_token": new_access_token,
                 "refresh_token": new_refresh_token,
                 "token_type": "bearer",
-                "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+                "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             }
 
         except RevokedTokenErrorMB:
@@ -488,7 +597,7 @@ class AuthServiceMB:
 
         if not verify_refresh_tokenMB(
             refresh_token,
-            record.token_hash
+            record.token_hash,
         ):
             raise InvalidTokenErrorMB("Invalid refresh token")
 
@@ -499,7 +608,27 @@ class AuthServiceMB:
             raise RevokedTokenErrorMB("Token already revoked")
 
         try:
-            self.auth_repository.revoke_refresh_tokenMB(record)
+            if record.session_id:
+                session_record = (
+                    self.session_service.session_repository
+                    .get_session_by_keyMB(
+                        record.session_id,
+                        lock=True,
+                    )
+                )
+
+                if session_record:
+                    self.session_service.session_repository.revoke_sessionMB(
+                        session_record
+                    )
+
+                self.auth_repository.revoke_refresh_tokens_by_sessionMB(
+                    record.session_id
+                )
+
+            else:
+                self.auth_repository.revoke_refresh_tokenMB(record)
+
             self.db.commit()
 
             return True
@@ -510,18 +639,9 @@ class AuthServiceMB:
 
     def logout_all_user_sessionsMB(self, user_id: int):
 
-        try:
-            self.auth_repository.revoke_all_user_refresh_tokensMB(
-                user_id
-            )
-
-            self.db.commit()
-
-            return True
-
-        except Exception:
-            self.db.rollback()
-            raise
+        return self.session_service.revoke_all_user_sessionsMB(
+            user_id
+        )
 
     def validate_user_accessMB(self, access_token: str):
 
@@ -545,5 +665,19 @@ class AuthServiceMB:
 
         if user.is_locked:
             raise LockedUserAccountErrorMB("Account is locked")
+
+        session_id = payload.get("sid")
+
+        if session_id is not None:
+
+            session_record = self.session_service.get_active_sessionMB(
+                session_id,
+                user_id=user.id,
+            )
+
+            if not session_record:
+                raise RevokedTokenErrorMB(
+                    "User session is no longer active"
+                )
 
         return user

@@ -2,10 +2,14 @@ import hashlib
 import hmac
 import uuid
 import jwt
+
 from datetime import datetime, timedelta, timezone
 
 from pwdlib import PasswordHash
-from jwt.exceptions import ExpiredSignatureError, InvalidTokenError as JWTInvalidTokenError
+from jwt.exceptions import (
+    ExpiredSignatureError,
+    InvalidTokenError as JWTInvalidTokenError,
+)
 
 from app_resource.core.config import settings
 from app_resource.core.exceptions import (
@@ -13,24 +17,30 @@ from app_resource.core.exceptions import (
     InvalidTokenErrorMB,
 )
 
+
 password_hash = PasswordHash.recommended()
+
 
 def hash_passwordMB(password: str) -> str:
 
     return password_hash.hash(password)
 
+
 def verify_passwordMB(
     plain_password: str,
-    hashed_password: str
+    hashed_password: str,
 ) -> bool:
 
     return password_hash.verify(
         plain_password,
-        hashed_password
+        hashed_password,
     )
 
 
-def create_access_tokenMB(user_id: int) -> str:
+def create_access_tokenMB(
+    user_id: int,
+    session_id: str | None = None,
+) -> str:
 
     now = datetime.now(timezone.utc)
 
@@ -44,13 +54,21 @@ def create_access_tokenMB(user_id: int) -> str:
         "jti": str(uuid.uuid4()),
     }
 
+    if session_id:
+        payload["sid"] = session_id
+
     return jwt.encode(
         payload,
         settings.SECRET_KEY.get_secret_value(),
-        algorithm=settings.ALGORITHM
+        algorithm=settings.ALGORITHM,
     )
 
-def create_refresh_tokenMB(user_id: int) -> tuple[str, str]:
+
+def create_refresh_tokenMB(
+    user_id: int,
+    session_id: str | None = None,
+    token_family_id: str | None = None,
+) -> tuple[str, str]:
 
     now = datetime.now(timezone.utc)
     jti = str(uuid.uuid4())
@@ -65,10 +83,16 @@ def create_refresh_tokenMB(user_id: int) -> tuple[str, str]:
         "jti": jti,
     }
 
+    if session_id:
+        payload["sid"] = session_id
+
+    if token_family_id:
+        payload["family_id"] = token_family_id
+
     token = jwt.encode(
         payload,
         settings.SECRET_KEY.get_secret_value(),
-        algorithm=settings.ALGORITHM
+        algorithm=settings.ALGORITHM,
     )
 
     return token, jti
@@ -80,7 +104,7 @@ def decode_access_tokenMB(token: str) -> dict:
         return jwt.decode(
             token,
             settings.SECRET_KEY.get_secret_value(),
-            algorithms=[settings.ALGORITHM]
+            algorithms=[settings.ALGORITHM],
         )
 
     except ExpiredSignatureError:
@@ -99,10 +123,10 @@ def hash_refresh_tokenMB(token: str) -> str:
 
 def verify_refresh_tokenMB(
     token: str,
-    stored_hash: str
+    stored_hash: str,
 ) -> bool:
 
     return hmac.compare_digest(
         hash_refresh_tokenMB(token),
-        stored_hash
+        stored_hash,
     )
