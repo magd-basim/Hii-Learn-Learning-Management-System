@@ -5,6 +5,9 @@ from app_resource.models.password_reset_token import PasswordResetTokenModelMB
 from app_resource.models.email_verification_token import EmailVerificationTokenModelMB
 from app_resource.models.external_account import ExternalAccountModelMB
 from app_resource.models.oauth_login_attempt import OAuthLoginAttemptModelMB
+from app_resource.models.two_factor_auth import TwoFactorAuthModelMB
+from app_resource.models.otp_code import OTPCodeModelMB
+from app_resource.models.recovery_code import RecoveryCodeModelMB
 
 __all__ = [
     "UserModelMB",
@@ -13,5 +16,8 @@ __all__ = [
     "EmailVerificationTokenModelMB",
     "PasswordResetTokenModelMB",
     "ExternalAccountModelMB",
-    "OAuthLoginAttemptModelMB"
+    "OAuthLoginAttemptModelMB",
+    "TwoFactorAuthModelMB",
+    "OTPCodeModelMB",
+    "RecoveryCodeModelMB",
 ]

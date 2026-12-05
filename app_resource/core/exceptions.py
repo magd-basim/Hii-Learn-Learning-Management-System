@@ -95,3 +95,39 @@ class ExternalAccountNotFoundErrorMB(BusinessErrorMB):
 
 class ExternalAccountUnlinkErrorMB(BusinessErrorMB):
     pass
+
+class TwoFactorAlreadyEnabledErrorMB(BusinessErrorMB):
+    pass
+
+
+class TwoFactorNotEnabledErrorMB(BusinessErrorMB):
+    pass
+
+
+class TwoFactorMethodErrorMB(BusinessErrorMB):
+    pass
+
+
+class OTPInvalidErrorMB(BusinessErrorMB):
+    pass
+
+
+class OTPExpiredErrorMB(BusinessErrorMB):
+    pass
+
+
+class OTPAttemptsExceededErrorMB(BusinessErrorMB):
+    pass
+
+
+class OTPResendWaitErrorMB(BusinessErrorMB):
+    pass
+
+
+class TwoFactorConfigurationErrorMB(BusinessErrorMB):
+    pass
+
+
+class RecoveryCodeInvalidErrorMB(BusinessErrorMB):
+    pass
+

@@ -67,7 +67,14 @@ class SettingsMB(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore"
-    )
-
+          )
+        
+    TWO_FACTOR_ENCRYPTION_KEY: SecretStr | None = None
+    TWO_FACTOR_CODE_EXPIRE_MINUTES: int = 5
+    TWO_FACTOR_LOGIN_CHALLENGE_EXPIRE_MINUTES: int = 5
+    TWO_FACTOR_MAX_ATTEMPTS: int = 5
+    TWO_FACTOR_RESEND_WAIT_SECONDS: int = 60
+    TWO_FACTOR_RECOVERY_CODE_COUNT: int = 10
+    
 
 settings = SettingsMB()  # type: ignore[call-arg]

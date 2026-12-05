@@ -9,6 +9,10 @@ from app_resource.core.exceptions import (
     ExternalAuthConfigurationErrorMB, ExternalAuthStateErrorMB,
     ExternalAuthTokenErrorMB, ExternalAccountLinkRequiredErrorMB,
     ExternalAccountNotFoundErrorMB, ExternalAccountUnlinkErrorMB,
+    TwoFactorAlreadyEnabledErrorMB, TwoFactorNotEnabledErrorMB,
+    TwoFactorMethodErrorMB, TwoFactorConfigurationErrorMB,
+    OTPInvalidErrorMB, OTPExpiredErrorMB, OTPAttemptsExceededErrorMB,
+    OTPResendWaitErrorMB, RecoveryCodeInvalidErrorMB,
 )
 
 from app_resource.core.exceptions import (
@@ -89,6 +93,32 @@ async def business_error_handler(
             content={
                 "error": type(exc).__name__,
                 "message": str(exc),
+            },
+        )
+
+    if isinstance(
+        exc,
+        (
+            OTPAttemptsExceededErrorMB,
+            OTPResendWaitErrorMB,
+        )
+    ):
+
+        return JSONResponse(
+            status_code=429,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    if isinstance(exc, TwoFactorConfigurationErrorMB):
+
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": type(exc).__name__,
+                "message": "Two-factor authentication is unavailable",
             },
         )
 
