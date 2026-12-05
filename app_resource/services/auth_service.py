@@ -81,6 +81,11 @@ class AuthServiceMB:
             raise InactiveUserErrorMB("Account is inactive")
 
         now = datetime.now(timezone.utc)
+        
+        if not user.is_verified:
+             raise InvalidCredentialsErrorMB(
+            "Email verification is required"
+    )
 
         if user.is_locked:
 

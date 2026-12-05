@@ -6,7 +6,7 @@ from app_resource.core.config import settings
 from app_resource.database.base import Base
 from app_resource.database.database import get_db_sessionMB
 from app_resource.main import app
-
+from app_resource.services.email_service import EmailServiceMB
 import app_resource.models
 
 
@@ -68,3 +68,14 @@ def client(db_session):
         yield test_client
 
     app.dependency_overrides.clear()
+
+@pytest.fixture(autouse=True)
+def disable_real_email_delivery(monkeypatch):
+    def mock_send_email(self, recipient, subject, body):
+        return None
+
+    monkeypatch.setattr(
+        EmailServiceMB,
+        "send_emailMB",
+        mock_send_email,
+    )

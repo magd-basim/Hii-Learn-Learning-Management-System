@@ -1,10 +1,8 @@
-
 from datetime import datetime
-
 from sqlalchemy import DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app_resource.database.database import Base
+from app_resource.database.base import Base
 
 
 class EmailVerificationTokenModelMB(Base):

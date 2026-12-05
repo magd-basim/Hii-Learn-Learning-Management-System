@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+
 from app_resource.api.dependencies import (
     get_db_sessionMB,
     get_current_authenticated_userMB,
@@ -18,6 +19,7 @@ router = APIRouter(
     tags=["Email Verification"]
 )
 
+
 @router.post(
     "/send",
     response_model=EmailVerificationResponseSchemaMB
@@ -35,6 +37,7 @@ def send_verification_email_endpointMB(
         current_user
     )
 
+
 @router.post(
     "/confirm",
     response_model=EmailVerificationResponseSchemaMB
@@ -49,6 +52,7 @@ def confirm_email_verification_endpointMB(
     return service.verify_user_emailMB(
         token_data.token
     )
+
 
 @router.post(
     "/resend",

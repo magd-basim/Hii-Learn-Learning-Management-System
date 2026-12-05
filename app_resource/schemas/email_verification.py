@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field
 
 class EmailVerificationRequestSchemaMB(BaseModel):
-    pass
+    email: EmailStr
 
 
 class EmailVerificationConfirmSchemaMB(BaseModel):
