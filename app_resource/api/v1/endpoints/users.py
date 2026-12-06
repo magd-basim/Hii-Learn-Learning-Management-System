@@ -1,9 +1,13 @@
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
+
 from app_resource.api.dependencies import (
     get_db_sessionMB,
     get_current_authenticated_userMB,
+)
+from app_resource.api.ownership_dependencies import (
+    require_resource_ownerMB,
 )
 from app_resource.models.user import UserModelMB
 from app_resource.schemas.user import (
@@ -84,7 +88,7 @@ def get_user_by_id_endpointMB(
     user_id: int,
     db: Session = Depends(get_db_sessionMB),
     current_user: UserModelMB = Depends(
-        get_current_authenticated_userMB
+        require_resource_ownerMB("user_id")
     )
 ):
 
