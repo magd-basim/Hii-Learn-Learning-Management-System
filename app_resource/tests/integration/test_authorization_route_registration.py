@@ -1,202 +1,67 @@
-import logging
-
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-
-from app_resource.database.database import SessionLocal
-from app_resource.core.security import decode_access_tokenMB
-from app_resource.services.audit_service import AuditServiceMB
+from app_resource.main import app
 
 
-logger = logging.getLogger(__name__)
+def test_role_management_routes_are_registeredMB():
+
+    paths = app.openapi()["paths"]
+
+    assert "/api/v1/roles" in paths
+    assert "/api/v1/roles/{role_id}" in paths
+    assert "/api/v1/roles/assign" in paths
+    assert "/api/v1/roles/assignments/{assignment_id}" in paths
 
 
-class AuditMiddlewareMB(BaseHTTPMiddleware):
+def test_permission_management_routes_are_registeredMB():
 
-    def get_audit_actionMB(
-        self,
-        request: Request,
-        status_code: int,
-    ):
+    paths = app.openapi()["paths"]
 
-        method = request.method.upper()
-        path = request.url.path
+    assert "/api/v1/permissions" in paths
+    assert "/api/v1/permissions/{permission_id}" in paths
 
-        if status_code == 403 and "/admin/audit-logs" not in path:
-            return "PERMISSION_DENIAL"
 
-        if path.endswith("/auth/login") and method == "POST":
-            return (
-                "LOGIN_CREDENTIALS_ACCEPTED"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
+def test_role_permission_assignment_routes_are_registeredMB():
 
-        if (
-            path.endswith("/auth/login/verify-two-factor")
-            and method == "POST"
-        ):
-            return (
-                "LOGIN_SUCCESS"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
+    paths = app.openapi()["paths"]
 
-        if path.endswith("/auth/logout") and method == "POST":
-            return "LOGOUT"
+    assert "/api/v1/roles/{role_id}/permissions" in paths
 
-        if path.endswith("/auth/logout-all") and method == "POST":
-            return "LOGOUT_ALL"
+    assert (
+        "/api/v1/roles/{role_id}/permissions/{permission_id}"
+        in paths
+    )
 
-        if path.endswith("/auth/password/change") and method == "POST":
-            return "PASSWORD_CHANGE"
 
-        if path.endswith("/auth/password/reset") and method == "POST":
-            return "PASSWORD_RESET"
+def test_current_user_permissions_route_is_registeredMB():
 
-        if (
-            path.endswith("/auth/email-verification/confirm")
-            and method == "POST"
-        ):
-            return "EMAIL_VERIFICATION"
+    paths = app.openapi()["paths"]
 
-        if path.endswith("/auth/2fa/enable") and method == "POST":
-            return "TWO_FACTOR_ENABLE"
+    assert "/api/v1/users/me/permissions" in paths
 
-        if path.endswith("/auth/2fa/disable") and method == "POST":
-            return "TWO_FACTOR_DISABLE"
 
-        if path.endswith("/roles/assign") and method == "POST":
-            return "ROLE_ASSIGNMENT"
+def test_audit_log_routes_are_registeredMB():
 
-        if (
-            "/roles/assignments/" in path
-            and method == "DELETE"
-        ):
-            return "ROLE_REMOVAL"
+    paths = app.openapi()["paths"]
 
-        if (
-            "/roles/" in path
-            and "/permissions" in path
-            and method == "POST"
-        ):
-            return "PERMISSION_ASSIGNMENT"
+    assert "/api/v1/admin/audit-logs" in paths
 
-        if (
-            "/roles/" in path
-            and "/permissions/" in path
-            and method == "DELETE"
-        ):
-            return "PERMISSION_REMOVAL"
+    assert (
+        "/api/v1/admin/audit-logs/users/{user_id}"
+        in paths
+    )
 
-        return None
 
-    def get_user_idMB(self, request: Request):
+def test_role_assignment_route_supports_postMB():
 
-        user_id = getattr(
-            request.state,
-            "audit_user_id",
-            None,
-        )
+    paths = app.openapi()["paths"]
 
-        if user_id is not None:
-            return user_id
+    assert "post" in paths["/api/v1/roles/assign"]
 
-        authorization_header = request.headers.get(
-            "authorization",
-            "",
-        )
 
-        if not authorization_header.startswith("Bearer "):
-            return None
+def test_role_assignment_removal_route_supports_deleteMB():
 
-        access_token = authorization_header[7:]
+    paths = app.openapi()["paths"]
 
-        try:
-            payload = decode_access_tokenMB(access_token)
-
-            if payload.get("type") != "access":
-                return None
-
-            return int(payload.get("sub"))
-
-        except Exception:
-            return None
-
-    def get_resource_informationMB(
-        self,
-        request: Request,
-    ):
-
-        path = request.url.path
-        segments = path.strip("/").split("/")
-
-        if "roles" in segments:
-            return "role", None
-
-        if "permissions" in segments:
-            return "permission", None
-
-        if "sessions" in segments:
-            return "session", None
-
-        if "users" in segments:
-            return "user", None
-
-        if "audit-logs" in segments:
-            return "audit_log", None
-
-        return None, None
-
-    async def dispatch(
-        self,
-        request: Request,
-        call_next,
-    ):
-
-        response = await call_next(request)
-
-        action = self.get_audit_actionMB(
-            request,
-            response.status_code,
-        )
-
-        if action is None:
-            return response
-
-        db = SessionLocal()
-
-        try:
-            user_id = self.get_user_idMB(request)
-
-            resource_type, resource_id = (
-                self.get_resource_informationMB(request)
-            )
-
-            client_ip = (
-                request.client.host
-                if request.client
-                else None
-            )
-
-            audit_service = AuditServiceMB(db)
-
-            audit_service.record_user_actionMB(
-                user_id=user_id,
-                action=action,
-                resource_type=resource_type,
-                resource_id=resource_id,
-                description=(
-                    f"{request.method} {request.url.path} "
-                    f"returned HTTP {response.status_code}"
-                ),
-                ip_address=client_ip,
-            )
-
-        except Exception:
-            logger.exception("Failed to record API audit event")
-
-        finally:
-            db.close()
-
-        return response
+    assert (
+        "delete"
+        in paths["/api/v1/roles/assignments/{assignment_id}"]
+    )

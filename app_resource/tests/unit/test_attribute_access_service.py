@@ -1,202 +1,416 @@
-import logging
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-
-from app_resource.database.database import SessionLocal
-from app_resource.core.security import decode_access_tokenMB
-from app_resource.services.audit_service import AuditServiceMB
+from app_resource.services.attribute_access_service import (
+    AttributeAccessServiceMB,
+)
 
 
-logger = logging.getLogger(__name__)
+def create_resourceMB(
+    status="published",
+    is_active=True,
+):
+    return SimpleNamespace(
+        status=status,
+        is_active=is_active,
+    )
 
 
-class AuditMiddlewareMB(BaseHTTPMiddleware):
+def create_courseMB(status="published"):
+    return SimpleNamespace(
+        status=status,
+    )
 
-    def get_audit_actionMB(
-        self,
-        request: Request,
-        status_code: int,
-    ):
 
-        method = request.method.upper()
-        path = request.url.path
+def create_enrollmentMB(
+    status="active",
+    is_active=True,
+):
+    return SimpleNamespace(
+        status=status,
+        is_active=is_active,
+    )
 
-        if path.endswith("/auth/login") and method == "POST":
-            return (
-                "LOGIN_SUCCESS"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
 
-        if (
-            path.endswith("/auth/login/verify-two-factor")
-            and method == "POST"
-        ):
-            return (
-                "LOGIN_SUCCESS"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
+def create_assignmentMB(
+    status="open",
+    deadline=None,
+    extension_deadline=None,
+):
+    return SimpleNamespace(
+        status=status,
+        deadline=deadline,
+        extension_deadline=extension_deadline,
+    )
 
-        if path.endswith("/auth/logout") and method == "POST":
-            return "LOGOUT"
 
-        if path.endswith("/auth/logout-all") and method == "POST":
-            return "LOGOUT_ALL"
+def test_student_can_access_published_courseMB():
 
-        if path.endswith("/auth/password/change") and method == "POST":
-            return "PASSWORD_CHANGE"
+    service = AttributeAccessServiceMB()
 
-        if path.endswith("/auth/password/reset") and method == "POST":
-            return "PASSWORD_RESET"
+    assert service.check_course_status_accessMB(
+        create_courseMB("published"),
+        "student",
+    ) is True
 
-        if (
-            path.endswith("/auth/email-verification/confirm")
-            and method == "POST"
-        ):
-            return "EMAIL_VERIFICATION"
 
-        if path.endswith("/auth/2fa/enable") and method == "POST":
-            return "TWO_FACTOR_ENABLE"
+def test_student_cannot_access_unpublished_courseMB():
 
-        if path.endswith("/auth/2fa/disable") and method == "POST":
-            return "TWO_FACTOR_DISABLE"
+    service = AttributeAccessServiceMB()
 
-        if path.endswith("/roles/assign") and method == "POST":
-            return "ROLE_ASSIGNMENT"
+    assert service.check_course_status_accessMB(
+        create_courseMB("draft"),
+        "student",
+    ) is False
 
-        if (
-            "/roles/assignments/" in path
-            and method == "DELETE"
-        ):
-            return "ROLE_REMOVAL"
 
-        if (
-            "/roles/" in path
-            and "/permissions" in path
-            and method == "POST"
-        ):
-            return "PERMISSION_ASSIGNMENT"
+def test_instructor_can_access_unpublished_courseMB():
 
-        if (
-            "/roles/" in path
-            and "/permissions/" in path
-            and method == "DELETE"
-        ):
-            return "PERMISSION_REMOVAL"
+    service = AttributeAccessServiceMB()
 
-        if status_code == 403 and "/admin/audit-logs" not in path:
-            return "PERMISSION_DENIAL"
+    assert service.check_course_status_accessMB(
+        create_courseMB("draft"),
+        "instructor",
+    ) is True
 
-        return None
 
-    def get_user_idMB(self, request: Request):
+def test_assistant_instructor_can_access_unpublished_courseMB():
 
-        user_id = getattr(
-            request.state,
-            "audit_user_id",
-            None,
-        )
+    service = AttributeAccessServiceMB()
 
-        if user_id is not None:
-            return user_id
+    assert service.check_course_status_accessMB(
+        create_courseMB("draft"),
+        "assistant_instructor",
+    ) is True
 
-        authorization_header = request.headers.get(
-            "authorization",
-            "",
-        )
 
-        if not authorization_header.startswith("Bearer "):
-            return None
+def test_unknown_role_cannot_access_courseMB():
 
-        access_token = authorization_header[7:]
+    service = AttributeAccessServiceMB()
 
-        try:
-            payload = decode_access_tokenMB(access_token)
+    assert service.check_course_status_accessMB(
+        create_courseMB(),
+        "unknown",
+    ) is False
 
-            if payload.get("type") != "access":
-                return None
 
-            return int(payload.get("sub"))
+def test_missing_course_is_rejectedMB():
 
-        except Exception:
-            return None
+    service = AttributeAccessServiceMB()
 
-    def get_resource_informationMB(
-        self,
-        request: Request,
-    ):
+    assert service.check_course_status_accessMB(
+        None,
+        "student",
+    ) is False
 
-        path = request.url.path
-        segments = path.strip("/").split("/")
 
-        if "roles" in segments:
-            return "role", None
+def test_active_enrollment_is_allowedMB():
 
-        if "permissions" in segments:
-            return "permission", None
+    service = AttributeAccessServiceMB()
 
-        if "sessions" in segments:
-            return "session", None
+    assert service.check_enrollment_status_accessMB(
+        create_enrollmentMB()
+    ) is True
 
-        if "users" in segments:
-            return "user", None
 
-        if "audit-logs" in segments:
-            return "audit_log", None
+def test_cancelled_enrollment_is_rejectedMB():
 
-        return None, None
+    service = AttributeAccessServiceMB()
 
-    async def dispatch(
-        self,
-        request: Request,
-        call_next,
-    ):
+    assert service.check_enrollment_status_accessMB(
+        create_enrollmentMB("cancelled", False)
+    ) is False
 
-        response = await call_next(request)
 
-        action = self.get_audit_actionMB(
-            request,
-            response.status_code,
-        )
+def test_missing_enrollment_is_rejectedMB():
 
-        if action is None:
-            return response
+    service = AttributeAccessServiceMB()
 
-        db = SessionLocal()
+    assert service.check_enrollment_status_accessMB(
+        None
+    ) is False
 
-        try:
-            user_id = self.get_user_idMB(request)
 
-            resource_type, resource_id = (
-                self.get_resource_informationMB(request)
-            )
+def test_inactive_enrollment_is_rejectedMB():
 
-            client_ip = (
-                request.client.host
-                if request.client
-                else None
-            )
+    service = AttributeAccessServiceMB()
 
-            audit_service = AuditServiceMB(db)
+    assert service.check_enrollment_status_accessMB(
+        create_enrollmentMB("active", False)
+    ) is False
 
-            audit_service.record_user_actionMB(
-                user_id=user_id,
-                action=action,
-                resource_type=resource_type,
-                resource_id=resource_id,
-                description=(
-                    f"{request.method} {request.url.path} "
-                    f"returned HTTP {response.status_code}"
-                ),
-                ip_address=client_ip,
-            )
 
-        except Exception:
-            logger.exception("Failed to record API audit event")
+def test_assignment_before_deadline_is_allowedMB():
 
-        finally:
-            db.close()
+    service = AttributeAccessServiceMB()
 
-        return response
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        + timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is True
+
+
+def test_assignment_after_deadline_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        - timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is False
+
+
+def test_assignment_extension_allows_late_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        - timedelta(hours=2),
+        extension_deadline=datetime.now(timezone.utc)
+        + timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is True
+
+
+def test_closed_assignment_rejects_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        status="closed",
+        deadline=datetime.now(timezone.utc)
+        + timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is False
+
+
+def test_graded_assignment_rejects_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        status="graded",
+        deadline=datetime.now(timezone.utc)
+        + timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is False
+
+
+def test_naive_deadline_is_normalized_to_utcMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now()
+        + timedelta(hours=2),
+    )
+
+    assert service.check_assignment_deadline_accessMB(
+        assignment
+    ) is True
+
+
+def test_inactive_resource_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_resource_state_accessMB(
+        create_resourceMB(is_active=False)
+    ) is False
+
+
+def test_archived_resource_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_resource_state_accessMB(
+        create_resourceMB(status="archived")
+    ) is False
+
+
+def test_graded_submission_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    submission = SimpleNamespace(
+        status="graded",
+        is_active=True,
+    )
+
+    assert service.check_resource_state_accessMB(
+        submission
+    ) is False
+
+
+def test_closed_submission_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    submission = SimpleNamespace(
+        status="closed",
+        is_active=True,
+    )
+
+    assert service.check_resource_state_accessMB(
+        submission
+    ) is False
+
+
+def test_missing_resource_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_resource_state_accessMB(
+        None
+    ) is False
+
+
+def test_published_resource_is_allowedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_resource_state_accessMB(
+        create_resourceMB()
+    ) is True
+
+
+def test_missing_assignment_is_rejectedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_assignment_deadline_accessMB(
+        None
+    ) is False
+
+
+def test_student_requires_active_enrollment_for_courseMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        course=create_courseMB("published"),
+        enrollment=None,
+        user_role="student",
+    )
+
+    assert result is False
+
+
+def test_student_with_active_enrollment_can_access_courseMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        course=create_courseMB("published"),
+        enrollment=create_enrollmentMB(),
+        user_role="student",
+    )
+
+    assert result is True
+
+
+def test_student_cannot_access_unpublished_course_when_enrolledMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        course=create_courseMB("draft"),
+        enrollment=create_enrollmentMB(),
+        user_role="student",
+    )
+
+    assert result is False
+
+
+def test_instructor_cannot_manage_unassigned_courseMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        assignment=create_assignmentMB(),
+        user_role="instructor",
+        user_is_course_instructor=False,
+    )
+
+    assert result is False
+
+
+def test_instructor_can_manage_assigned_courseMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        assignment=create_assignmentMB(),
+        user_role="instructor",
+        user_is_course_instructor=True,
+    )
+
+    assert result is True
+
+
+def test_student_cannot_modify_graded_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    submission = SimpleNamespace(
+        status="graded",
+        is_active=True,
+    )
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        submission=submission,
+        user_role="student",
+    )
+
+    assert result is False
+
+
+def test_student_can_access_submitted_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    submission = SimpleNamespace(
+        status="submitted",
+        is_active=True,
+    )
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        submission=submission,
+        user_role="student",
+    )
+
+    assert result is True
+
+
+def test_full_access_evaluation_rejects_missing_resourceMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.evaluate_resource_access_conditionsMB(
+        resource=None,
+    ) is False

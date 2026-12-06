@@ -1,150 +1,138 @@
-from types import SimpleNamespace
-from unittest.mock import MagicMock
-
-from app_resource.services.resource_access_service import (
-    ResourceAccessServiceMB,
-)
+from app_resource.models.user import UserModelMB
+from app_resource.services.audit_service import AuditServiceMB
 
 
-def create_resource_access_serviceMB():
+def create_audit_test_userMB(
+    db_session,
+    username: str,
+):
 
-    service = ResourceAccessServiceMB(MagicMock())
-
-    return service
-
-
-def test_resource_owner_relationship_is_detectedMB():
-
-    service = create_resource_access_serviceMB()
-
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
+    user = UserModelMB(
+        username=username,
+        email=f"{username}@example.com",
+        hashed_password="test-password-hash",
+        first_name="Audit",
+        last_name="Tester",
+        is_active=True,
+        is_verified=True,
     )
 
-    result = service.check_user_resource_relationshipMB(
-        current_user_id=10,
-        resource=resource,
+    db_session.add(user)
+    db_session.flush()
+
+    return user
+
+
+def test_record_user_action_successfullyMB(db_session):
+
+    audit_service = AuditServiceMB(db_session)
+
+    audit_log = audit_service.record_user_actionMB(
+        user_id=None,
+        action="TEST_ACTION",
+        resource_type="test_resource",
+        resource_id=100,
+        description="Audit integration test",
+        ip_address="127.0.0.1",
     )
 
-    assert result == "owner"
+    assert audit_log.id is not None
+    assert audit_log.action == "TEST_ACTION"
+    assert audit_log.resource_type == "test_resource"
+    assert audit_log.resource_id == "100"
+    assert audit_log.description == "Audit integration test"
+    assert audit_log.ip_address == "127.0.0.1"
 
 
-def test_unrelated_user_has_no_resource_relationshipMB():
+def test_get_audit_logs_returns_created_logMB(db_session):
 
-    service = create_resource_access_serviceMB()
+    audit_service = AuditServiceMB(db_session)
 
-    service.authorization_service.check_user_scope_accessMB.return_value = (
-        False
+    audit_service.record_user_actionMB(
+        user_id=None,
+        action="AUDIT_QUERY_TEST",
+        resource_type="test_resource",
+        description="Query test",
     )
 
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
+    audit_logs = audit_service.get_audit_logsMB(
+        action="AUDIT_QUERY_TEST",
+        resource_type="test_resource",
     )
 
-    result = service.check_user_resource_relationshipMB(
-        current_user_id=20,
-        resource=resource,
+    assert len(audit_logs) == 1
+    assert audit_logs[0].action == "AUDIT_QUERY_TEST"
+
+
+def test_sensitive_values_are_sanitizedMB(db_session):
+
+    audit_service = AuditServiceMB(db_session)
+
+    audit_log = audit_service.record_user_actionMB(
+        user_id=None,
+        action="SECURITY_TEST",
+        description=(
+            "password=my-secret-password "
+            "access_token=my-access-token "
+            "refresh_token=my-refresh-token "
+            "otp=123456"
+        ),
     )
 
-    assert result == "unrelated"
+    assert "my-secret-password" not in audit_log.description
+    assert "my-access-token" not in audit_log.description
+    assert "my-refresh-token" not in audit_log.description
+    assert "123456" not in audit_log.description
+    assert "[REDACTED]" in audit_log.description
 
 
-def test_course_member_relationship_is_detectedMB():
+def test_record_authentication_event_uses_authentication_resourceMB(
+    db_session,
+):
 
-    service = create_resource_access_serviceMB()
+    audit_service = AuditServiceMB(db_session)
 
-    service.authorization_service.check_user_scope_accessMB.return_value = (
-        True
+    audit_log = audit_service.record_authentication_eventMB(
+        user_id=None,
+        action="LOGIN_SUCCESS",
+        description="User authenticated",
+        ip_address="127.0.0.1",
     )
 
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
+    assert audit_log.action == "LOGIN_SUCCESS"
+    assert audit_log.resource_type == "authentication"
+
+
+def test_get_user_audit_logs_returns_only_requested_userMB(
+    db_session,
+):
+
+    first_user = create_audit_test_userMB(
+        db_session,
+        "audit_first_user",
     )
 
-    result = service.check_user_resource_relationshipMB(
-        current_user_id=20,
-        resource=resource,
+    second_user = create_audit_test_userMB(
+        db_session,
+        "audit_second_user",
     )
 
-    assert result == "course_member"
+    audit_service = AuditServiceMB(db_session)
 
-
-def test_course_role_relationship_is_detectedMB():
-
-    service = create_resource_access_serviceMB()
-
-    service.authorization_service.check_user_scope_accessMB.return_value = (
-        True
+    audit_service.record_user_actionMB(
+        user_id=first_user.id,
+        action="USER_ACTION_ONE",
     )
 
-    service.authorization_service.check_user_roleMB.return_value = True
-
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
+    audit_service.record_user_actionMB(
+        user_id=second_user.id,
+        action="USER_ACTION_TWO",
     )
 
-    result = service.check_user_resource_relationshipMB(
-        current_user_id=20,
-        resource=resource,
-        course_role_code="instructor",
+    logs = audit_service.get_user_audit_logsMB(
+        user_id=first_user.id,
     )
 
-    assert result == "course_role"
-
-
-def test_resource_update_requires_explicit_permissionMB():
-
-    service = create_resource_access_serviceMB()
-
-    service.authorization_service.check_user_scope_accessMB.return_value = (
-        True
-    )
-
-    service.authorization_service.check_user_permissionMB.return_value = (
-        False
-    )
-
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
-    )
-
-    result = service.check_user_resource_update_accessMB(
-        current_user_id=20,
-        resource=resource,
-        permission_code="course.update",
-    )
-
-    assert result is False
-
-    service.authorization_service.check_user_permissionMB.assert_called_once()
-
-
-def test_resource_delete_requires_explicit_permissionMB():
-
-    service = create_resource_access_serviceMB()
-
-    service.authorization_service.check_user_scope_accessMB.return_value = (
-        True
-    )
-
-    service.authorization_service.check_user_permissionMB.return_value = (
-        True
-    )
-
-    resource = SimpleNamespace(
-        user_id=10,
-        course_id=100,
-    )
-
-    result = service.check_user_resource_delete_accessMB(
-        current_user_id=20,
-        resource=resource,
-        permission_code="course.delete",
-    )
-
-    assert result is True
+    assert len(logs) == 1
+    assert logs[0].user_id == first_user.id
+    assert logs[0].action == "USER_ACTION_ONE"

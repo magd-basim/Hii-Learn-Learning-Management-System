@@ -1,202 +1,239 @@
-import logging
-
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-
-from app_resource.database.database import SessionLocal
-from app_resource.core.security import decode_access_tokenMB
-from app_resource.services.audit_service import AuditServiceMB
+from app_resource.services.authorization_service import (
+    AuthorizationServiceMB,
+)
+from app_resource.services.ownership_service import OwnershipServiceMB
 
 
-logger = logging.getLogger(__name__)
+class ResourceAccessServiceMB:
 
+    def __init__(self, db):
+        self.db = db
+        self.authorization_service = AuthorizationServiceMB(db)
+        self.ownership_service = OwnershipServiceMB()
 
-class AuditMiddlewareMB(BaseHTTPMiddleware):
-
-    def get_audit_actionMB(
+    def get_resource_owner_idMB(
         self,
-        request: Request,
-        status_code: int,
-    ):
+        resource,
+    ) -> int | None:
 
-        method = request.method.upper()
-        path = request.url.path
+        if resource is None:
+            return None
 
-        if status_code == 403 and "/admin/audit-logs" not in path:
-            return "PERMISSION_DENIAL"
-
-        if path.endswith("/auth/login") and method == "POST":
-            return (
-                "LOGIN_SUCCESS"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
-
-        if (
-            path.endswith("/auth/login/verify-two-factor")
-            and method == "POST"
-        ):
-            return (
-                "LOGIN_SUCCESS"
-                if status_code < 400
-                else "LOGIN_FAILURE"
-            )
-
-        if path.endswith("/auth/logout") and method == "POST":
-            return "LOGOUT"
-
-        if path.endswith("/auth/logout-all") and method == "POST":
-            return "LOGOUT_ALL"
-
-        if path.endswith("/auth/password/change") and method == "POST":
-            return "PASSWORD_CHANGE"
-
-        if path.endswith("/auth/password/reset") and method == "POST":
-            return "PASSWORD_RESET"
-
-        if (
-            path.endswith("/auth/email-verification/confirm")
-            and method == "POST"
-        ):
-            return "EMAIL_VERIFICATION"
-
-        if path.endswith("/auth/2fa/enable") and method == "POST":
-            return "TWO_FACTOR_ENABLE"
-
-        if path.endswith("/auth/2fa/disable") and method == "POST":
-            return "TWO_FACTOR_DISABLE"
-
-        if path.endswith("/roles/assign") and method == "POST":
-            return "ROLE_ASSIGNMENT"
-
-        if (
-            "/roles/assignments/" in path
-            and method == "DELETE"
-        ):
-            return "ROLE_REMOVAL"
-
-        if (
-            "/roles/" in path
-            and "/permissions" in path
-            and method == "POST"
-        ):
-            return "PERMISSION_ASSIGNMENT"
-
-        if (
-            "/roles/" in path
-            and "/permissions/" in path
-            and method == "DELETE"
-        ):
-            return "PERMISSION_REMOVAL"
-
-        return None
-
-    def get_user_idMB(self, request: Request):
-
-        user_id = getattr(
-            request.state,
-            "audit_user_id",
+        resource_owner_id = getattr(
+            resource,
+            "user_id",
             None,
         )
 
-        if user_id is not None:
-            return user_id
+        if resource_owner_id is None:
+            resource_owner_id = getattr(
+                resource,
+                "owner_id",
+                None,
+            )
 
-        authorization_header = request.headers.get(
-            "authorization",
-            "",
+        if resource_owner_id is None:
+            resource_owner_id = getattr(
+                resource,
+                "created_by_user_id",
+                None,
+            )
+
+        return resource_owner_id
+
+    def check_resource_ownerMB(
+        self,
+        current_user_id: int,
+        resource_owner_id: int | None,
+    ) -> bool:
+
+        if resource_owner_id is None:
+            return False
+
+        return self.ownership_service.is_resource_ownerMB(
+            current_user_id=current_user_id,
+            resource_owner_id=resource_owner_id,
         )
 
-        if not authorization_header.startswith("Bearer "):
-            return None
-
-        access_token = authorization_header[7:]
-
-        try:
-            payload = decode_access_tokenMB(access_token)
-
-            if payload.get("type") != "access":
-                return None
-
-            return int(payload.get("sub"))
-
-        except Exception:
-            return None
-
-    def get_resource_informationMB(
+    def check_user_resource_relationshipMB(
         self,
-        request: Request,
-    ):
+        current_user_id: int,
+        resource,
+        course_role_code: str | None = None,
+    ) -> str:
 
-        path = request.url.path
-        segments = path.strip("/").split("/")
+        if resource is None:
+            return "unrelated"
 
-        if "roles" in segments:
-            return "role", None
-
-        if "permissions" in segments:
-            return "permission", None
-
-        if "sessions" in segments:
-            return "session", None
-
-        if "users" in segments:
-            return "user", None
-
-        if "audit-logs" in segments:
-            return "audit_log", None
-
-        return None, None
-
-    async def dispatch(
-        self,
-        request: Request,
-        call_next,
-    ):
-
-        response = await call_next(request)
-
-        action = self.get_audit_actionMB(
-            request,
-            response.status_code,
+        resource_owner_id = self.get_resource_owner_idMB(
+            resource
         )
 
-        if action is None:
-            return response
+        if self.check_resource_ownerMB(
+            current_user_id=current_user_id,
+            resource_owner_id=resource_owner_id,
+        ):
+            return "owner"
 
-        db = SessionLocal()
+        course_id = getattr(
+            resource,
+            "course_id",
+            None,
+        )
 
-        try:
-            user_id = self.get_user_idMB(request)
+        if course_id is None:
+            return "unrelated"
 
-            resource_type, resource_id = (
-                self.get_resource_informationMB(request)
+        has_scope_access = (
+            self.authorization_service.check_user_scope_accessMB(
+                user_id=current_user_id,
+                scope_type="course",
+                scope_id=course_id,
+            )
+        )
+
+        if not has_scope_access:
+            return "unrelated"
+
+        if course_role_code:
+
+            has_course_role = (
+                self.authorization_service.check_user_roleMB(
+                    user_id=current_user_id,
+                    role_code=course_role_code,
+                    scope_type="course",
+                    scope_id=course_id,
+                )
             )
 
-            client_ip = (
-                request.client.host
-                if request.client
-                else None
-            )
+            if has_course_role:
+                return "course_role"
 
-            audit_service = AuditServiceMB(db)
+            return "unrelated"
 
-            audit_service.record_user_actionMB(
-                user_id=user_id,
-                action=action,
-                resource_type=resource_type,
-                resource_id=resource_id,
-                description=(
-                    f"{request.method} {request.url.path} "
-                    f"returned HTTP {response.status_code}"
-                ),
-                ip_address=client_ip,
-            )
+        return "course_member"
 
-        except Exception:
-            logger.exception("Failed to record API audit event")
+    def check_user_resource_accessMB(
+        self,
+        current_user_id: int,
+        resource,
+        permission_code: str,
+        action: str = "read",
+        course_role_code: str | None = None,
+    ) -> bool:
 
-        finally:
-            db.close()
+        relationship = self.check_user_resource_relationshipMB(
+            current_user_id=current_user_id,
+            resource=resource,
+            course_role_code=course_role_code,
+        )
 
-        return response
+        if relationship == "unrelated":
+            return False
+
+        if relationship == "owner" and action == "read":
+            return True
+
+        course_id = getattr(
+            resource,
+            "course_id",
+            None,
+        )
+
+        if course_id is None:
+            return False
+
+        return self.authorization_service.check_user_permissionMB(
+            user_id=current_user_id,
+            permission_code=permission_code,
+            scope_type="course",
+            scope_id=course_id,
+        )
+
+    def check_user_resource_update_accessMB(
+        self,
+        current_user_id: int,
+        resource,
+        permission_code: str,
+    ) -> bool:
+
+        relationship = self.check_user_resource_relationshipMB(
+            current_user_id=current_user_id,
+            resource=resource,
+        )
+
+        if relationship == "unrelated":
+            return False
+
+        course_id = getattr(
+            resource,
+            "course_id",
+            None,
+        )
+
+        if course_id is None:
+            return False
+
+        return self.authorization_service.check_user_permissionMB(
+            user_id=current_user_id,
+            permission_code=permission_code,
+            scope_type="course",
+            scope_id=course_id,
+        )
+
+    def check_user_resource_delete_accessMB(
+        self,
+        current_user_id: int,
+        resource,
+        permission_code: str,
+    ) -> bool:
+
+        relationship = self.check_user_resource_relationshipMB(
+            current_user_id=current_user_id,
+            resource=resource,
+        )
+
+        if relationship == "unrelated":
+            return False
+
+        course_id = getattr(
+            resource,
+            "course_id",
+            None,
+        )
+
+        if course_id is None:
+            return False
+
+        return self.authorization_service.check_user_permissionMB(
+            user_id=current_user_id,
+            permission_code=permission_code,
+            scope_type="course",
+            scope_id=course_id,
+        )
+
+    def validate_resource_course_accessMB(
+        self,
+        current_user_id: int,
+        resource,
+        permission_code: str,
+    ) -> bool:
+
+        if resource is None:
+            return False
+
+        course_id = getattr(
+            resource,
+            "course_id",
+            None,
+        )
+
+        if course_id is None:
+            return False
+
+        return self.authorization_service.check_user_permissionMB(
+            user_id=current_user_id,
+            permission_code=permission_code,
+            scope_type="course",
+            scope_id=course_id,
+        )

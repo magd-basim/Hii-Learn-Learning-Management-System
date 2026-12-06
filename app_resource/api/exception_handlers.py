@@ -56,7 +56,26 @@ from app_resource.core.exceptions import (
 logger = logging.getLogger(__name__)
 
 
-async def business_error_handler(
+async def value_error_handlerMB(
+    request: Request,
+    exc: ValueError,
+):
+
+    logger.warning(
+        "Validation or business rule error: %s",
+        str(exc),
+    )
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "ValidationError",
+            "message": str(exc),
+        },
+    )
+
+
+async def business_error_handlerMB(
     request: Request,
     exc: BusinessErrorMB,
 ):
@@ -117,13 +136,19 @@ async def business_error_handler(
             },
         )
 
-    if isinstance(exc, ExternalAuthConfigurationErrorMB):
+    if isinstance(
+        exc,
+        (
+            ExternalAuthConfigurationErrorMB,
+            TwoFactorConfigurationErrorMB,
+        ),
+    ):
 
         return JSONResponse(
             status_code=503,
             content={
                 "error": type(exc).__name__,
-                "message": "External authentication is unavailable",
+                "message": "The requested security service is unavailable",
             },
         )
 
@@ -226,19 +251,6 @@ async def business_error_handler(
             },
         )
 
-    if isinstance(TwoFactorConfigurationErrorMB, type) and isinstance(
-        exc,
-        TwoFactorConfigurationErrorMB,
-    ):
-
-        return JSONResponse(
-            status_code=503,
-            content={
-                "error": type(exc).__name__,
-                "message": "Two-factor authentication is unavailable",
-            },
-        )
-
     if isinstance(
         exc,
         (
@@ -262,10 +274,13 @@ async def business_error_handler(
     elif isinstance(exc, EmailSendingErrorMB):
         status_code = 503
 
-    elif isinstance(exc, TwoFactorAlreadyEnabledErrorMB):
-        status_code = 409
-
-    elif isinstance(exc, TwoFactorNotEnabledErrorMB):
+    elif isinstance(
+        exc,
+        (
+            TwoFactorAlreadyEnabledErrorMB,
+            TwoFactorNotEnabledErrorMB,
+        ),
+    ):
         status_code = 409
 
     else:

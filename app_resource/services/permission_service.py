@@ -63,7 +63,10 @@ class PermissionServiceMB:
             self.db.rollback()
             raise
 
-    def get_permissionMB(self, permission_id: int):
+    def get_permissionMB(
+        self,
+        permission_id: int,
+    ):
 
         permission = (
             self.permission_repository.get_permission_by_idMB(
@@ -78,7 +81,10 @@ class PermissionServiceMB:
 
         return permission
 
-    def get_permissionsMB(self, active_only: bool = False):
+    def get_permissionsMB(
+        self,
+        active_only: bool = False,
+    ):
 
         return self.permission_repository.get_permissionsMB(
             active_only=active_only
@@ -117,7 +123,10 @@ class PermissionServiceMB:
             self.db.rollback()
             raise
 
-    def delete_permissionMB(self, permission_id: int):
+    def delete_permissionMB(
+        self,
+        permission_id: int,
+    ):
 
         permission = self.get_permissionMB(permission_id)
 
@@ -140,7 +149,9 @@ class PermissionServiceMB:
         permission_id: int,
     ):
 
-        role = self.role_repository.get_role_by_idMB(role_id)
+        role = self.role_repository.get_role_by_idMB(
+            role_id
+        )
 
         if not role:
             raise UserNotFoundErrorMB("Role not found")
@@ -150,7 +161,9 @@ class PermissionServiceMB:
                 "Cannot assign permissions to an inactive role"
             )
 
-        permission = self.get_permissionMB(permission_id)
+        permission = self.get_permissionMB(
+            permission_id
+        )
 
         if not permission.is_active:
             raise ValueError(
@@ -197,7 +210,9 @@ class PermissionServiceMB:
         permission_id: int,
     ):
 
-        role = self.role_repository.get_role_by_idMB(role_id)
+        role = self.role_repository.get_role_by_idMB(
+            role_id
+        )
 
         if not role:
             raise UserNotFoundErrorMB("Role not found")
@@ -233,7 +248,9 @@ class PermissionServiceMB:
         active_only: bool = False,
     ):
 
-        role = self.role_repository.get_role_by_idMB(role_id)
+        role = self.role_repository.get_role_by_idMB(
+            role_id
+        )
 
         if not role:
             raise UserNotFoundErrorMB("Role not found")
@@ -246,36 +263,23 @@ class PermissionServiceMB:
     def get_user_effective_permissionsMB(
         self,
         user_id: int,
-        scope_type: str | None = None,
+        scope_type: str = "system",
         scope_id: int | None = None,
     ):
 
-        user = self.user_repository.get_user_by_idMB(user_id)
+        # Import locally to avoid a circular module import.
+        # AuthorizationServiceMB uses PermissionRepositoryMB directly
+        # and does not call this method.
+        from app_resource.services.authorization_service import (
+            AuthorizationServiceMB,
+        )
 
-        if not user:
-            raise UserNotFoundErrorMB("User not found")
+        authorization_service = AuthorizationServiceMB(
+            self.db
+        )
 
-        if scope_type not in (None, "system", "course"):
-            raise ValueError("Invalid permission scope type")
-
-        if scope_type == "course" and scope_id is None:
-            raise ValueError(
-                "Course scope requires a course ID"
-            )
-
-        assignments = self.role_repository.get_user_role_assignmentsMB(
+        return authorization_service.get_user_effective_permissionsMB(
             user_id=user_id,
             scope_type=scope_type,
             scope_id=scope_id,
-            active_only=True,
-        )
-
-        active_role_ids = [
-            assignment.role_id
-            for assignment in assignments
-            if assignment.role and assignment.role.is_active
-        ]
-
-        return self.permission_repository.get_permissions_for_rolesMB(
-            active_role_ids
         )

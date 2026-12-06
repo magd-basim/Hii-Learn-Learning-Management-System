@@ -1,110 +1,186 @@
-from typing import Annotated
+import logging
 
-from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import (
-    HTTPBearer,
-    HTTPAuthorizationCredentials,
-)
-from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
-from app_resource.database.database import get_db_sessionMB
-from app_resource.models.user import UserModelMB
-from app_resource.services.auth_service import AuthServiceMB
-from app_resource.services.authorization_service import (
-    AuthorizationServiceMB,
-)
+from app_resource.database.database import SessionLocal
+from app_resource.services.audit_service import AuditServiceMB
 
 
-bearer_scheme = HTTPBearer()
+logger = logging.getLogger(__name__)
 
 
-def get_current_authenticated_userMB(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db_sessionMB),
-) -> UserModelMB:
+class AuditMiddlewareMB(BaseHTTPMiddleware):
 
-    auth_service = AuthServiceMB(db)
+    AUTH_AUDIT_ACTIONS = {
+        ("POST", "/api/v1/auth/login"): "LOGIN_CREDENTIALS_ACCEPTED",
+        ("POST", "/api/v1/auth/logout"): "LOGOUT",
+        ("POST", "/api/v1/auth/logout-all"): "LOGOUT_ALL_SESSIONS",
+        ("POST", "/api/v1/auth/refresh"): "TOKEN_REFRESH",
+    }
 
-    current_user = auth_service.validate_user_accessMB(
-        credentials.credentials
-    )
-
-    request.state.audit_user_id = current_user.id
-
-    return current_user
-
-
-def require_permissionMB(
-    permission_code: str,
-    scope_type: str = "system",
-    scope_id_param: str | None = None,
-):
-
-    if scope_type not in ("system", "course"):
-        raise ValueError("Invalid authorization scope type")
-
-    if not permission_code:
-        raise ValueError("Permission code is required")
-
-    def permission_dependencyMB(
+    def get_audit_actionMB(
+        self,
         request: Request,
-        current_user: UserModelMB = Depends(
-            get_current_authenticated_userMB
-        ),
-        db: Session = Depends(get_db_sessionMB),
+        response: Response,
+    ) -> str | None:
+
+        method = request.method.upper()
+        path = request.url.path
+        status_code = response.status_code
+
+        if (
+            status_code == 403
+            and not path.startswith("/api/v1/admin/audit-logs")
+        ):
+            return "PERMISSION_DENIAL"
+
+        if (
+            method == "POST"
+            and path == "/api/v1/auth/login/verify-two-factor"
+        ):
+            if status_code >= 400:
+                return "LOGIN_FAILURE"
+
+            return None
+
+        if (method, path) in self.AUTH_AUDIT_ACTIONS:
+
+            if status_code < 400:
+                return self.AUTH_AUDIT_ACTIONS[(method, path)]
+
+            if path == "/api/v1/auth/login":
+                return "LOGIN_FAILURE"
+
+            return None
+
+        if (
+            path.startswith("/api/v1/roles/")
+            and "/permissions" in path
+        ):
+
+            if method == "POST":
+                return "PERMISSION_ASSIGNED_TO_ROLE"
+
+            if method == "DELETE":
+                return "PERMISSION_REMOVED_FROM_ROLE"
+
+        if path.startswith("/api/v1/roles"):
+
+            if method == "POST" and path.endswith("/assign"):
+                return "ROLE_ASSIGNED"
+
+            if method == "DELETE" and "/assignments/" in path:
+                return "ROLE_REVOKED"
+
+            if method == "POST":
+                return "ROLE_CREATED"
+
+            if method in ("PUT", "PATCH"):
+                return "ROLE_UPDATED"
+
+            if method == "DELETE":
+                return "ROLE_DELETED"
+
+        if path.startswith("/api/v1/permissions"):
+
+            if method == "POST":
+                return "PERMISSION_CREATED"
+
+            if method in ("PUT", "PATCH"):
+                return "PERMISSION_UPDATED"
+
+            if method == "DELETE":
+                return "PERMISSION_DELETED"
+
+        if path.startswith("/api/v1/auth/"):
+
+            if "password" in path and method == "POST":
+                return "PASSWORD_SECURITY_ACTION"
+
+            if "email" in path and method == "POST":
+                return "EMAIL_VERIFICATION_ACTION"
+
+            if "two-factor" in path and method in ("POST", "DELETE"):
+                return "TWO_FACTOR_SECURITY_ACTION"
+
+        return None
+
+    def get_audit_session_factoryMB(
+        self,
+        request: Request,
     ):
 
-        scope_id = None
-
-        if scope_id_param:
-
-            raw_scope_id = request.path_params.get(
-                scope_id_param
-            )
-
-            if raw_scope_id is None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Authorization scope ID is missing",
-                )
-
-            try:
-                scope_id = int(raw_scope_id)
-
-            except (ValueError, TypeError):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid authorization scope ID",
-                )
-
-        if scope_type == "course" and scope_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Course scope is required",
-            )
-
-        authorization_service = AuthorizationServiceMB(db)
-
-        allowed = authorization_service.has_permissionMB(
-            user_id=current_user.id,
-            permission_code=permission_code,
-            scope_type=scope_type,
-            scope_id=scope_id,
+        return getattr(
+            request.app.state,
+            "audit_session_factory",
+            SessionLocal,
         )
 
-        if not allowed:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to perform this action",
+    async def dispatch(
+        self,
+        request: Request,
+        call_next,
+    ) -> Response:
+
+        try:
+            response = await call_next(request)
+
+        except Exception:
+            logger.exception(
+                "Unhandled request exception in audit middleware"
+            )
+            raise
+
+        action = self.get_audit_actionMB(
+            request=request,
+            response=response,
+        )
+
+        if action is None:
+            return response
+
+        user_id = getattr(
+            request.state,
+            "audit_user_id",
+            None,
+        )
+
+        ip_address = (
+            request.client.host
+            if request.client
+            else None
+        )
+
+        session_factory = self.get_audit_session_factoryMB(
+            request
+        )
+
+        db = session_factory()
+
+        try:
+            AuditServiceMB(db).record_user_actionMB(
+                user_id=user_id,
+                action=action,
+                resource_type="http_request",
+                resource_id=request.url.path,
+                description=(
+                    f"Method: {request.method}; "
+                    f"Path: {request.url.path}; "
+                    f"Status: {response.status_code}"
+                ),
+                ip_address=ip_address,
             )
 
-        return current_user
+        except Exception:
+            db.rollback()
 
-    return permission_dependencyMB
+            logger.exception(
+                "Failed to record audit event"
+            )
 
+        finally:
+            db.close()
 
-DBSessionMB = Annotated[
-    Session,
-    Depends(get_db_sessionMB),
-]
+        return response

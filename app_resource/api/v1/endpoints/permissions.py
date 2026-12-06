@@ -1,143 +1,197 @@
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app_resource.database.database import SessionLocal
-from app_resource.models.permission import PermissionModelMB
-from app_resource.models.role import RoleModelMB
-from app_resource.models.role_permission import RolePermissionModelMB
+from app_resource.api.dependencies import (
+    get_db_sessionMB,
+    get_current_authenticated_userMB,
+    require_permissionMB,
+)
+from app_resource.models.user import UserModelMB
+from app_resource.schemas.permission import (
+    PermissionResponseSchemaMB,
+    EffectivePermissionResponseSchemaMB,
+)
+from app_resource.services.authorization_service import (
+    AuthorizationServiceMB,
+)
+from app_resource.services.permission_service import PermissionServiceMB
+from app_resource.services.role_service import RoleServiceMB
 
 
-DEFAULT_ADMIN_PERMISSIONS = [
-    {
-        "code": "role.create",
-        "resource": "role",
-        "action": "create",
-        "description": "Create roles",
-    },
-    {
-        "code": "role.read",
-        "resource": "role",
-        "action": "read",
-        "description": "Read roles",
-    },
-    {
-        "code": "role.update",
-        "resource": "role",
-        "action": "update",
-        "description": "Update roles",
-    },
-    {
-        "code": "role.delete",
-        "resource": "role",
-        "action": "delete",
-        "description": "Delete roles",
-    },
-    {
-        "code": "role.assign",
-        "resource": "role",
-        "action": "assign",
-        "description": "Assign and revoke roles",
-    },
-    {
-        "code": "permission.read",
-        "resource": "permission",
-        "action": "read",
-        "description": "Read permissions",
-    },
-    {
-        "code": "permission.assign",
-        "resource": "permission",
-        "action": "assign",
-        "description": "Assign permissions to roles",
-    },
-    {
-        "code": "permission.remove",
-        "resource": "permission",
-        "action": "remove",
-        "description": "Remove permissions from roles",
-    },
-    {
-        "code": "audit_logs.read",
-        "resource": "audit_logs",
-        "action": "read",
-        "description": "Read system audit logs",
-    },
-]
+router = APIRouter(
+    tags=["Permission Management"],
+)
 
 
-def initialize_management_permissionsMB(db: Session):
+def require_super_admin_for_system_roleMB(
+    current_user: UserModelMB,
+    role,
+    db: Session,
+):
 
-    admin_role = db.query(RoleModelMB).filter(
-        RoleModelMB.code == "admin"
-    ).first()
+    is_system_role = (
+        role.is_system is True
+        or role.scope_type == "system"
+    )
 
-    if not admin_role:
-        raise ValueError(
-            "Admin role was not found. Run authorization seed first."
+    if not is_system_role:
+        return
+
+    authorization_service = AuthorizationServiceMB(db)
+
+    is_super_admin = authorization_service.check_user_roleMB(
+        user_id=current_user.id,
+        role_code="super_admin",
+        scope_type="system",
+    )
+
+    if not is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Only super_admin can modify permissions "
+                "of system roles"
+            ),
         )
 
-    created_permissions = []
-    existing_permissions = []
-    assigned_permissions = []
+
+@router.get(
+    "/permissions",
+    response_model=list[PermissionResponseSchemaMB],
+)
+def get_all_permissions_endpointMB(
+    active_only: bool = False,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("permission.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    permission_service = PermissionServiceMB(db)
+
+    return permission_service.get_permissionsMB(
+        active_only=active_only,
+    )
+
+
+@router.get(
+    "/permissions/{permission_id}",
+    response_model=PermissionResponseSchemaMB,
+)
+def get_permission_details_endpointMB(
+    permission_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("permission.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    permission_service = PermissionServiceMB(db)
+
+    return permission_service.get_permissionMB(
+        permission_id
+    )
+
+
+@router.post(
+    "/roles/{role_id}/permissions",
+    status_code=status.HTTP_201_CREATED,
+)
+def assign_permission_to_role_endpointMB(
+    role_id: int,
+    permission_id: int = Query(gt=0),
+    current_user: UserModelMB = Depends(
+        require_permissionMB("permission.assign")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    role_service = RoleServiceMB(db)
+
+    role = role_service.get_roleMB(role_id)
+
+    require_super_admin_for_system_roleMB(
+        current_user=current_user,
+        role=role,
+        db=db,
+    )
+
+    permission_service = PermissionServiceMB(db)
+
+    permission_service.assign_permission_to_roleMB(
+        role_id=role_id,
+        permission_id=permission_id,
+    )
+
+    return {
+        "message": "Permission assigned to role successfully",
+    }
+
+
+@router.delete(
+    "/roles/{role_id}/permissions/{permission_id}",
+)
+def remove_permission_from_role_endpointMB(
+    role_id: int,
+    permission_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("permission.remove")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    role_service = RoleServiceMB(db)
+
+    role = role_service.get_roleMB(role_id)
+
+    require_super_admin_for_system_roleMB(
+        current_user=current_user,
+        role=role,
+        db=db,
+    )
+
+    permission_service = PermissionServiceMB(db)
+
+    permission_service.remove_permission_from_roleMB(
+        role_id=role_id,
+        permission_id=permission_id,
+    )
+
+    return {
+        "message": "Permission removed from role successfully",
+    }
+
+
+@router.get(
+    "/users/me/permissions",
+    response_model=list[EffectivePermissionResponseSchemaMB],
+)
+def get_current_user_permissions_endpointMB(
+    scope_type: str = Query(
+        default="system",
+        pattern=r"^(system|course)$",
+    ),
+    scope_id: int | None = Query(
+        default=None,
+        gt=0,
+    ),
+    current_user: UserModelMB = Depends(
+        get_current_authenticated_userMB
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    authorization_service = AuthorizationServiceMB(db)
 
     try:
-        for permission_data in DEFAULT_ADMIN_PERMISSIONS:
+        return authorization_service.get_user_effective_permissionsMB(
+            user_id=current_user.id,
+            scope_type=scope_type,
+            scope_id=scope_id,
+        )
 
-            permission = db.query(PermissionModelMB).filter(
-                PermissionModelMB.code == permission_data["code"]
-            ).first()
-
-            if not permission:
-
-                permission = PermissionModelMB(
-                    **permission_data,
-                    is_active=True,
-                )
-
-                db.add(permission)
-                db.flush()
-
-                created_permissions.append(permission.code)
-
-            else:
-                existing_permissions.append(permission.code)
-
-            assignment = db.query(RolePermissionModelMB).filter(
-                RolePermissionModelMB.role_id == admin_role.id,
-                RolePermissionModelMB.permission_id == permission.id,
-            ).first()
-
-            if not assignment:
-
-                db.add(
-                    RolePermissionModelMB(
-                        role_id=admin_role.id,
-                        permission_id=permission.id,
-                    )
-                )
-
-                assigned_permissions.append(permission.code)
-
-        db.commit()
-
-        return {
-            "created_permissions": created_permissions,
-            "existing_permissions": existing_permissions,
-            "assigned_permissions": assigned_permissions,
-            "admin_role": admin_role.code,
-        }
-
-    except Exception:
-        db.rollback()
-        raise
-
-
-if __name__ == "__main__":
-
-    db = SessionLocal()
-
-    try:
-        result = initialize_management_permissionsMB(db)
-        print(result)
-
-    finally:
-        db.close()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authorization scope",
+        )

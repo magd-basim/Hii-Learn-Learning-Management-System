@@ -1,79 +1,149 @@
-from app_resource.main import app
+from sqlalchemy.orm import Session
+
+from app_resource.database.database import SessionLocal
+from app_resource.models.permission import PermissionModelMB
+from app_resource.models.role import RoleModelMB
+from app_resource.models.role_permission import RolePermissionModelMB
 
 
-def get_registered_routesMB():
+DEFAULT_ADMIN_PERMISSIONS = [
+    {
+        "code": "role.create",
+        "resource": "role",
+        "action": "create",
+        "description": "Create roles",
+    },
+    {
+        "code": "role.read",
+        "resource": "role",
+        "action": "read",
+        "description": "Read roles",
+    },
+    {
+        "code": "role.update",
+        "resource": "role",
+        "action": "update",
+        "description": "Update roles",
+    },
+    {
+        "code": "role.delete",
+        "resource": "role",
+        "action": "delete",
+        "description": "Delete roles",
+    },
+    {
+        "code": "role.assign",
+        "resource": "role",
+        "action": "assign",
+        "description": "Assign and revoke roles",
+    },
+    {
+        "code": "permission.read",
+        "resource": "permission",
+        "action": "read",
+        "description": "Read permissions",
+    },
+    {
+        "code": "permission.assign",
+        "resource": "permission",
+        "action": "assign",
+        "description": "Assign permissions to roles",
+    },
+    {
+        "code": "permission.remove",
+        "resource": "permission",
+        "action": "remove",
+        "description": "Remove permissions from roles",
+    },
+    {
+        "code": "audit_logs.read",
+        "resource": "audit_logs",
+        "action": "read",
+        "description": "Read system audit logs",
+    },
+]
 
-    registered_routes = {}
 
-    for route in app.routes:
+def initialize_management_permissionsMB(
+    db: Session,
+):
 
-        path = getattr(route, "path", None)
-        methods = getattr(route, "methods", None)
+    admin_role = db.query(RoleModelMB).filter(
+        RoleModelMB.code == "admin"
+    ).first()
 
-        if not path or not methods:
-            continue
-
-        registered_routes[path] = methods
-
-    return registered_routes
-
-
-def test_role_management_routes_are_registeredMB():
-
-    routes = get_registered_routesMB()
-
-    expected_routes = {
-        "/api/v1/roles": {"GET", "POST"},
-        "/api/v1/roles/{role_id}": {"GET", "PUT", "DELETE"},
-        "/api/v1/roles/assign": {"POST"},
-        "/api/v1/roles/assignments/{assignment_id}": {"DELETE"},
-    }
-
-    for path, expected_methods in expected_routes.items():
-
-        assert path in routes
-
-        assert expected_methods.issubset(
-            routes[path]
+    if not admin_role:
+        raise ValueError(
+            "Admin role was not found. "
+            "Run authorization seed first."
         )
 
+    created_permissions = []
+    existing_permissions = []
+    assigned_permissions = []
 
-def test_permission_management_routes_are_registeredMB():
+    try:
+        for permission_data in DEFAULT_ADMIN_PERMISSIONS:
 
-    routes = get_registered_routesMB()
+            permission = db.query(PermissionModelMB).filter(
+                PermissionModelMB.code == permission_data["code"]
+            ).first()
 
-    expected_routes = {
-        "/api/v1/permissions": {"GET"},
-        "/api/v1/permissions/{permission_id}": {"GET"},
-        "/api/v1/roles/{role_id}/permissions": {"POST"},
-        "/api/v1/roles/{role_id}/permissions/{permission_id}": {
-            "DELETE"
-        },
-        "/api/v1/users/me/permissions": {"GET"},
-    }
+            if not permission:
 
-    for path, expected_methods in expected_routes.items():
+                permission = PermissionModelMB(
+                    **permission_data,
+                    is_active=True,
+                )
 
-        assert path in routes
+                db.add(permission)
+                db.flush()
 
-        assert expected_methods.issubset(
-            routes[path]
-        )
+                created_permissions.append(permission.code)
+
+            else:
+                existing_permissions.append(permission.code)
+
+                if not permission.is_active:
+                    permission.is_active = True
+
+            assignment = db.query(RolePermissionModelMB).filter(
+                RolePermissionModelMB.role_id == admin_role.id,
+                RolePermissionModelMB.permission_id == permission.id,
+            ).first()
+
+            if not assignment:
+
+                db.add(
+                    RolePermissionModelMB(
+                        role_id=admin_role.id,
+                        permission_id=permission.id,
+                    )
+                )
+
+                assigned_permissions.append(permission.code)
+
+        db.commit()
+
+        return {
+            "created_permissions": created_permissions,
+            "existing_permissions": existing_permissions,
+            "assigned_permissions": assigned_permissions,
+            "admin_role": admin_role.code,
+        }
+
+    except Exception:
+        db.rollback()
+        raise
 
 
-def test_audit_log_routes_are_registeredMB():
+if __name__ == "__main__":
 
-    routes = get_registered_routesMB()
+    db = SessionLocal()
 
-    expected_routes = {
-        "/api/v1/admin/audit-logs": {"GET"},
-        "/api/v1/admin/audit-logs/users/{user_id}": {"GET"},
-    }
+    try:
+        result = initialize_management_permissionsMB(db)
+        print(result)
 
-    for path, expected_methods in expected_routes.items():
-
-        assert path in routes
-
-        assert expected_methods.issubset(
-            routes[path]
-        )
+    finally:
+        db.close()
