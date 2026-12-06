@@ -55,6 +55,86 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
 
             return None
 
+        # Session management events.
+        if path.startswith("/api/v1/auth/sessions"):
+
+            if method == "DELETE":
+                return "SESSION_REVOKED"
+
+            if (
+                method == "POST"
+                and path.endswith("/revoke-others")
+            ):
+                return "OTHER_SESSIONS_REVOKED"
+
+        # Password security events.
+        if path.startswith("/api/v1/auth/password/"):
+
+            if method == "POST":
+
+                if path.endswith("/forgot"):
+                    return "PASSWORD_RESET_REQUESTED"
+
+                if path.endswith("/reset"):
+                    return "PASSWORD_RESET_COMPLETED"
+
+                if path.endswith("/change"):
+                    return "PASSWORD_CHANGED"
+
+        # Email verification events.
+        if path.startswith("/api/v1/auth/email-verification/"):
+
+            if method == "POST":
+
+                if path.endswith("/send"):
+                    return "EMAIL_VERIFICATION_SENT"
+
+                if path.endswith("/resend"):
+                    return "EMAIL_VERIFICATION_RESENT"
+
+                if path.endswith("/confirm"):
+                    return "EMAIL_VERIFICATION_COMPLETED"
+
+        # Two-factor authentication events.
+        if path.startswith("/api/v1/two-factor/"):
+
+            if method == "POST":
+
+                if path.endswith("/setup/totp"):
+                    return "TWO_FACTOR_TOTP_SETUP_STARTED"
+
+                if path.endswith("/setup/email"):
+                    return "TWO_FACTOR_EMAIL_SETUP_STARTED"
+
+                if path.endswith("/enable"):
+                    return "TWO_FACTOR_ENABLED"
+
+                if path.endswith("/disable/request-code"):
+                    return "TWO_FACTOR_DISABLE_REQUESTED"
+
+                if path.endswith("/disable"):
+                    return "TWO_FACTOR_DISABLED"
+
+                if path.endswith("/recovery-codes/regenerate"):
+                    return "RECOVERY_CODES_REGENERATED"
+
+        # External authentication and account linking.
+        if path.startswith("/api/v1/auth/google/"):
+
+            if path.endswith("/callback") and method == "GET":
+                if status_code < 400:
+                    return "GOOGLE_LOGIN_COMPLETED"
+
+            if path.endswith("/link") and method == "GET":
+                return "GOOGLE_ACCOUNT_LINK_STARTED"
+
+        if (
+            path.startswith("/api/v1/auth/external-accounts/")
+            and method == "DELETE"
+        ):
+            return "EXTERNAL_ACCOUNT_UNLINKED"
+
+        # Role-permission assignment events.
         if (
             path.startswith("/api/v1/roles/")
             and "/permissions" in path
@@ -66,6 +146,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             if method == "DELETE":
                 return "PERMISSION_REMOVED_FROM_ROLE"
 
+        # Role management events.
         if path.startswith("/api/v1/roles"):
 
             if method == "POST" and path.endswith("/assign"):
@@ -83,6 +164,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             if method == "DELETE":
                 return "ROLE_DELETED"
 
+        # Permission management events.
         if path.startswith("/api/v1/permissions"):
 
             if method == "POST":
@@ -93,17 +175,6 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
 
             if method == "DELETE":
                 return "PERMISSION_DELETED"
-
-        if path.startswith("/api/v1/auth/"):
-
-            if "password" in path and method == "POST":
-                return "PASSWORD_SECURITY_ACTION"
-
-            if "email" in path and method == "POST":
-                return "EMAIL_VERIFICATION_ACTION"
-
-            if "two-factor" in path and method in ("POST", "DELETE"):
-                return "TWO_FACTOR_SECURITY_ACTION"
 
         return None
 

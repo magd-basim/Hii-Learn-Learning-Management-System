@@ -1,5 +1,13 @@
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app_resource.database.base import Base
@@ -28,6 +36,16 @@ class UserSessionModelMB(Base):
 
     device_name: Mapped[str | None] = mapped_column(
         String(255),
+        nullable=True,
+    )
+
+    device_type: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+    )
+
+    user_agent: Mapped[str | None] = mapped_column(
+        Text,
         nullable=True,
     )
 

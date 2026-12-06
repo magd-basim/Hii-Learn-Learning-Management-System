@@ -17,6 +17,8 @@ class SessionRepositoryMB:
         session_key: str,
         expires_at: datetime,
         device_name: str | None = None,
+        device_type: str | None = None,
+        user_agent: str | None = None,
         ip_address: str | None = None,
     ):
 
@@ -25,6 +27,8 @@ class SessionRepositoryMB:
             session_key=session_key,
             expires_at=expires_at,
             device_name=device_name,
+            device_type=device_type,
+            user_agent=user_agent,
             ip_address=ip_address,
         )
 
