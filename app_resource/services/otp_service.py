@@ -1,4 +1,3 @@
-
 import hashlib
 import hmac
 import secrets
@@ -107,15 +106,10 @@ class OTPServiceMB:
                 challenge_id=challenge_id,
             )
 
-            self.email_service.send_emailMB(
+            self.email_service.send_otp_emailMB(
                 recipient=user.email,
-                subject="Hii Learn - Verification Code",
-                body=(
-                    "Your verification code is: "
-                    f"{code}\n\n"
-                    f"This code expires in "
-                    f"{settings.TWO_FACTOR_CODE_EXPIRE_MINUTES} minutes."
-                ),
+                code=code,
+                expire_minutes=settings.TWO_FACTOR_CODE_EXPIRE_MINUTES,
             )
 
             self.db.commit()

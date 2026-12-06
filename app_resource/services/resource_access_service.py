@@ -131,9 +131,6 @@ class ResourceAccessServiceMB:
         if relationship == "unrelated":
             return False
 
-        if relationship == "owner" and action == "read":
-            return True
-
         course_id = getattr(
             resource,
             "course_id",
@@ -143,6 +140,8 @@ class ResourceAccessServiceMB:
         if course_id is None:
             return False
 
+        # Owners must also pass the permission check.
+        # Explicit Deny Rules are enforced by AuthorizationServiceMB.
         return self.authorization_service.check_user_permissionMB(
             user_id=current_user_id,
             permission_code=permission_code,

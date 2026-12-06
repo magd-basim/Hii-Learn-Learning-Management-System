@@ -100,9 +100,11 @@ def test_course_role_relationship_is_detectedMB():
     assert result == "course_role"
 
 
-def test_owner_can_read_own_resourceMB():
+def test_owner_read_requires_permission_checkMB():
 
     service = create_resource_access_serviceMB()
+
+    service.authorization_service.check_user_permissionMB.return_value = True
 
     resource = SimpleNamespace(
         user_id=10,
@@ -118,7 +120,35 @@ def test_owner_can_read_own_resourceMB():
 
     assert result is True
 
-    service.authorization_service.check_user_permissionMB.assert_not_called()
+    service.authorization_service.check_user_permissionMB.assert_called_once_with(
+        user_id=10,
+        permission_code="resource.read",
+        scope_type="course",
+        scope_id=100,
+    )
+
+
+def test_owner_read_is_rejected_when_permission_is_deniedMB():
+
+    service = create_resource_access_serviceMB()
+
+    service.authorization_service.check_user_permissionMB.return_value = False
+
+    resource = SimpleNamespace(
+        user_id=10,
+        course_id=100,
+    )
+
+    result = service.check_user_resource_accessMB(
+        current_user_id=10,
+        resource=resource,
+        permission_code="resource.read",
+        action="read",
+    )
+
+    assert result is False
+
+    service.authorization_service.check_user_permissionMB.assert_called_once()
 
 
 def test_course_member_requires_read_permissionMB():

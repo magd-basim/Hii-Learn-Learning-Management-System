@@ -126,3 +126,75 @@ def test_send_email_failure_raises_email_sending_error(
             subject="Failure Test",
             body="This email should fail.",
         )
+def test_send_email_with_html_alternative(monkeypatch):
+
+    FakeSMTP.instances.clear()
+
+    monkeypatch.setattr(
+        "app_resource.services.email_service.smtplib.SMTP",
+        FakeSMTP,
+    )
+
+    service = EmailServiceMB()
+
+    service.send_emailMB(
+        recipient="student@example.com",
+        subject="HTML Test",
+        body="Plain text version",
+        html_body="<html><body><h1>HTML version</h1></body></html>",
+    )
+
+    message = FakeSMTP.instances[0].sent_messages[0]
+
+    assert message.get_content_type() == "multipart/alternative"
+
+    plain_part = message.get_body(
+        preferencelist=("plain",)
+    )
+
+    html_part = message.get_body(
+        preferencelist=("html",)
+    )
+
+    assert plain_part is not None
+    assert html_part is not None
+
+    assert "Plain text version" in plain_part.get_content()
+    assert "HTML version" in html_part.get_content()
+
+
+def test_send_otp_email_uses_html_and_plain_text(monkeypatch):
+
+    FakeSMTP.instances.clear()
+
+    monkeypatch.setattr(
+        "app_resource.services.email_service.smtplib.SMTP",
+        FakeSMTP,
+    )
+
+    service = EmailServiceMB()
+
+    service.send_otp_emailMB(
+        recipient="student@example.com",
+        code="123456",
+        expire_minutes=5,
+    )
+
+    message = FakeSMTP.instances[0].sent_messages[0]
+
+    assert message["Subject"] == "Hii Learn - Verification Code"
+    assert message.get_content_type() == "multipart/alternative"
+
+    plain_part = message.get_body(
+        preferencelist=("plain",)
+    )
+
+    html_part = message.get_body(
+        preferencelist=("html",)
+    )
+
+    assert plain_part is not None
+    assert html_part is not None
+
+    assert "123456" in plain_part.get_content()
+    assert "123456" in html_part.get_content()

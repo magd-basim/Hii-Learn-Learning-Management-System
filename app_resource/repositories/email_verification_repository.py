@@ -1,7 +1,6 @@
-
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, desc
 from sqlalchemy.orm import Session
 
 from app_resource.models.email_verification_token import (
@@ -32,6 +31,24 @@ class EmailVerificationRepositoryMB:
         self.db.refresh(record)
 
         return record
+
+    def get_latest_verification_tokenMB(
+        self,
+        user_id: int,
+    ):
+
+        statement = (
+            select(EmailVerificationTokenModelMB)
+            .where(
+                EmailVerificationTokenModelMB.user_id == user_id
+            )
+            .order_by(
+                desc(EmailVerificationTokenModelMB.created_at)
+            )
+            .limit(1)
+        )
+
+        return self.db.scalar(statement)
 
     def get_verification_token_by_hashMB(
         self,

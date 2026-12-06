@@ -126,6 +126,10 @@ class OTPResendWaitErrorMB(BusinessErrorMB):
     pass
 
 
+class EmailVerificationResendWaitErrorMB(OTPResendWaitErrorMB):
+    pass
+
+
 class TwoFactorConfigurationErrorMB(BusinessErrorMB):
     pass
 

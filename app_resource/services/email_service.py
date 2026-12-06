@@ -1,7 +1,7 @@
-
 import logging
 import smtplib
 from email.message import EmailMessage
+from html import escape
 
 from app_resource.core.config import settings
 from app_resource.core.exceptions import EmailSendingErrorMB
@@ -16,7 +16,8 @@ class EmailServiceMB:
         self,
         recipient: str,
         subject: str,
-        body: str
+        body: str,
+        html_body: str | None = None,
     ):
 
         message = EmailMessage()
@@ -26,6 +27,12 @@ class EmailServiceMB:
         message["To"] = recipient
 
         message.set_content(body)
+
+        if html_body:
+            message.add_alternative(
+                html_body,
+                subtype="html",
+            )
 
         try:
             with smtplib.SMTP(
@@ -67,10 +74,31 @@ class EmailServiceMB:
             "This link expires after the configured verification period."
         )
 
+        safe_url = escape(verification_url)
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <body>
+            <h2>Welcome to Hii Learn</h2>
+            <p>Please verify your email address.</p>
+            <p>
+                <a href="{safe_url}">
+                    Verify Email Address
+                </a>
+            </p>
+            <p>
+                This link expires after the configured verification period.
+            </p>
+        </body>
+        </html>
+        """
+
         self.send_emailMB(
             recipient,
             "Hii Learn - Verify Your Email",
-            body
+            body,
+            html_body,
         )
 
     def send_password_reset_emailMB(
@@ -90,8 +118,64 @@ class EmailServiceMB:
             "If you did not request this operation, ignore this email."
         )
 
+        safe_url = escape(reset_url)
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <body>
+            <h2>Hii Learn - Password Reset</h2>
+            <p>Use the following link to reset your password.</p>
+            <p>
+                <a href="{safe_url}">
+                    Reset Password
+                </a>
+            </p>
+            <p>
+                If you did not request this operation, ignore this email.
+            </p>
+        </body>
+        </html>
+        """
+
         self.send_emailMB(
             recipient,
             "Hii Learn - Password Reset",
-            body
+            body,
+            html_body,
+        )
+
+    def send_otp_emailMB(
+        self,
+        recipient: str,
+        code: str,
+        expire_minutes: int,
+    ):
+
+        body = (
+            "Hello,\n\n"
+            "Your Hii Learn verification code is:\n"
+            f"{code}\n\n"
+            f"This code expires in {expire_minutes} minutes.\n"
+            "Do not share this code with anyone."
+        )
+
+        html_body = f"""
+        <!DOCTYPE html>
+        <html>
+        <body>
+            <h2>Hii Learn - Verification Code</h2>
+            <p>Your verification code is:</p>
+            <h1>{escape(code)}</h1>
+            <p>This code expires in {expire_minutes} minutes.</p>
+            <p>Do not share this code with anyone.</p>
+        </body>
+        </html>
+        """
+
+        self.send_emailMB(
+            recipient=recipient,
+            subject="Hii Learn - Verification Code",
+            body=body,
+            html_body=html_body,
         )

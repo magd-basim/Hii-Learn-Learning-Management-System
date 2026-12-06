@@ -1,13 +1,14 @@
-
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app_resource.core.config import settings
 from app_resource.core.exceptions import (
     EmailAlreadyVerifiedErrorMB,
     EmailVerificationTokenExpiredErrorMB,
     EmailVerificationTokenInvalidErrorMB,
     EmailVerificationTokenUsedErrorMB,
+    EmailVerificationResendWaitErrorMB,
 )
 from app_resource.models.user import UserModelMB
 from app_resource.services.email_service import EmailServiceMB
@@ -35,7 +36,13 @@ def verification_user(db_session):
 
 
 @pytest.fixture
-def verification_service(db_session):
+def verification_service(db_session, monkeypatch):
+
+    monkeypatch.setattr(
+        settings,
+        "EMAIL_VERIFICATION_RESEND_WAIT_SECONDS",
+        0,
+    )
 
     return EmailVerificationServiceMB(db_session)
 
@@ -115,6 +122,36 @@ def test_create_verification_request_for_verified_user(
     verification_user.is_verified = True
 
     with pytest.raises(EmailAlreadyVerifiedErrorMB):
+
+        verification_service.create_email_verification_requestMB(
+            verification_user
+        )
+
+
+def test_email_verification_resend_wait(
+    verification_service,
+    verification_user,
+    monkeypatch,
+):
+
+    monkeypatch.setattr(
+        settings,
+        "EMAIL_VERIFICATION_RESEND_WAIT_SECONDS",
+        60,
+    )
+
+    record = (
+        verification_service.token_repository
+        .create_verification_tokenMB(
+            user_id=verification_user.id,
+            token_hash="a" * 64,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+    )
+
+    verification_service.db.flush()
+
+    with pytest.raises(EmailVerificationResendWaitErrorMB):
 
         verification_service.create_email_verification_requestMB(
             verification_user
@@ -209,7 +246,6 @@ def test_verify_user_email_successfully(
 
     assert result["is_verified"] is True
     assert result["message"] == "Email verified successfully"
-
     assert verification_user.is_verified is True
 
     token_hash = verification_service.hash_verification_tokenMB(token)

@@ -1,15 +1,19 @@
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Literal
 
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
 class SettingsMB(BaseSettings):
+
     APP_NAME: str = "hii_learn"
+
     APP_ENV: Literal[
         "development",
         "testing",
         "production"
     ] = "development"
-     
+
     DEBUG: bool = True
 
     DATABASE_URL: str
@@ -23,7 +27,8 @@ class SettingsMB(BaseSettings):
 
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 15
     EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES: int = 30
-    
+    EMAIL_VERIFICATION_RESEND_WAIT_SECONDS: int = 60
+
     SMTP_HOST: str
     SMTP_PORT: int = 587
     SMTP_USERNAME: str
@@ -31,17 +36,15 @@ class SettingsMB(BaseSettings):
     SMTP_FROM_EMAIL: str
     SMTP_USE_TLS: bool = True
 
-    EMAIL_VERIFICATION_URL: str ="http://localhost:5173/verify-email"
-
-    PASSWORD_RESET_URL: str ="http://localhost:5173/reset-password"
+    EMAIL_VERIFICATION_URL: str = "http://localhost:5173/verify-email"
+    PASSWORD_RESET_URL: str = "http://localhost:5173/reset-password"
 
     EMAIL_OTP_SECRET: SecretStr
-    
+
     FRONTEND_URL: str = "http://localhost:5173"
+
     GOOGLE_CLIENT_ID: str | None = None
-
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
-
     GOOGLE_REDIRECT_URI: str | None = None
 
     GOOGLE_AUTHORIZATION_URL: str = (
@@ -61,20 +64,20 @@ class SettingsMB(BaseSettings):
     )
 
     GOOGLE_STATE_EXPIRE_MINUTES: int = 10
-
     GOOGLE_OAUTH_ENCRYPTION_KEY: SecretStr | None = None
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore"
-          )
-        
+
     TWO_FACTOR_ENCRYPTION_KEY: SecretStr | None = None
     TWO_FACTOR_CODE_EXPIRE_MINUTES: int = 5
     TWO_FACTOR_LOGIN_CHALLENGE_EXPIRE_MINUTES: int = 5
     TWO_FACTOR_MAX_ATTEMPTS: int = 5
     TWO_FACTOR_RESEND_WAIT_SECONDS: int = 60
     TWO_FACTOR_RECOVERY_CODE_COUNT: int = 10
-    
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
 
 settings = SettingsMB()  # type: ignore[call-arg]
