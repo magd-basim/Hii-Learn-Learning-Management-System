@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from sqlalchemy import (
@@ -10,9 +9,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
-
 from app_resource.database.base import Base
-
 
 class TwoFactorAuthModelMB(Base):
 

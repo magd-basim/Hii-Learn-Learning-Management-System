@@ -9,6 +9,10 @@ from app_resource.models.oauth_login_attempt import OAuthLoginAttemptModelMB
 from app_resource.models.two_factor_auth import TwoFactorAuthModelMB
 from app_resource.models.otp_code import OTPCodeModelMB
 from app_resource.models.recovery_code import RecoveryCodeModelMB
+from app_resource.models.role import RoleModelMB
+from app_resource.models.permission import PermissionModelMB
+from app_resource.models.role_permission import RolePermissionModelMB
+from app_resource.models.user_role import UserRoleModelMB
 
 __all__ = [
     "UserModelMB",
@@ -22,4 +26,8 @@ __all__ = [
     "TwoFactorAuthModelMB",
     "OTPCodeModelMB",
     "RecoveryCodeModelMB",
+    "RoleModelMB",
+    "PermissionModelMB",
+    "RolePermissionModelMB",
+    "UserRoleModelMB",
 ]
