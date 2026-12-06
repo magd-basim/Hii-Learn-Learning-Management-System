@@ -1,3 +1,4 @@
+
 from app_resource.models.user import UserModelMB
 from app_resource.models.user_profile import UserProfileModelMB
 from app_resource.models.refresh_token import RefreshTokenModelMB
@@ -18,6 +19,12 @@ from app_resource.models.user_permission import UserPermissionModelMB
 from app_resource.models.user_permission_denial import UserPermissionDenialModelMB
 from app_resource.models.audit_log import AuditLogModelMB
 from app_resource.models.course import CourseModelMB
+from app_resource.models.course_content import (
+    CourseSectionModelMB,
+    LessonModelMB,
+    LessonMaterialModelMB,
+)
+
 
 __all__ = [
     "UserModelMB",
@@ -40,4 +47,7 @@ __all__ = [
     "UserPermissionDenialModelMB",
     "AuditLogModelMB",
     "CourseModelMB",
+    "CourseSectionModelMB",
+    "LessonModelMB",
+    "LessonMaterialModelMB",
 ]
