@@ -2,7 +2,8 @@ from fastapi import APIRouter
 from app_resource.api.v1.endpoints import (health,auth,users,email_verification,password_reset, external_auth, two_factor
                                            , sessions, role, permissions
                                            ,  audit_logs, courses, course_content
-                                           ,files, enrollments)
+                                           ,files, enrollments, course_communication
+                                           ,)
 
 
 api_router = APIRouter()
@@ -22,3 +23,4 @@ api_router.include_router(courses.router)
 api_router.include_router(course_content.router)
 api_router.include_router(files.router)
 api_router.include_router(enrollments.router)
+api_router.include_router(course_communication.router)

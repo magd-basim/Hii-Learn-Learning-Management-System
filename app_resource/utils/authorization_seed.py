@@ -70,8 +70,6 @@ DEFAULT_PERMISSIONS = [
     ("course.update", "course", "update"),
     ("course.delete", "course", "delete"),
     ("course.publish", "course", "publish"),
-    
-    #courses
     ("course.archive", "course", "archive"),
     ("course.assign_instructor", "course", "assign_instructor"),
 
@@ -111,8 +109,26 @@ DEFAULT_PERMISSIONS = [
     ("file.upload", "file", "upload"),
     ("file.read", "file", "read"),
     ("file.delete", "file", "delete"),
-    
-    ]
+
+    # Announcement permissions.
+    ("announcement.create", "announcement", "create"),
+    ("announcement.read", "announcement", "read"),
+    ("announcement.update", "announcement", "update"),
+    ("announcement.delete", "announcement", "delete"),
+    ("announcement.publish", "announcement", "publish"),
+
+    # Discussion permissions.
+    ("discussion.create", "discussion", "create"),
+    ("discussion.read", "discussion", "read"),
+    ("discussion.update", "discussion", "update"),
+    ("discussion.delete", "discussion", "delete"),
+    ("discussion.close", "discussion", "close"),
+
+    # Discussion reply permissions.
+    ("discussion_reply.create", "discussion_reply", "create"),
+    ("discussion_reply.update", "discussion_reply", "update"),
+    ("discussion_reply.delete", "discussion_reply", "delete"),
+]
 
 
 ROLE_PERMISSION_CODES = {
@@ -127,50 +143,100 @@ ROLE_PERMISSION_CODES = {
         "course.read",
         "course.update",
         "course.publish",
+
         "lesson.create",
         "lesson.read",
         "lesson.update",
         "lesson.delete",
+
         "assignment.create",
         "assignment.read",
         "assignment.update",
         "assignment.delete",
         "assignment.grade",
+
         "enrollment.read",
+
         "submission.read",
         "submission.grade",
+
         "comment.create",
         "comment.read",
         "comment.update",
         "comment.delete",
+
         "file.upload",
         "file.read",
         "file.delete",
+
+        "announcement.create",
+        "announcement.read",
+        "announcement.update",
+        "announcement.delete",
+        "announcement.publish",
+
+        "discussion.create",
+        "discussion.read",
+        "discussion.update",
+        "discussion.delete",
+        "discussion.close",
+
+        "discussion_reply.create",
+        "discussion_reply.update",
+        "discussion_reply.delete",
     ],
 
     "assistant_instructor": [
         "course.read",
+
         "lesson.read",
+
         "assignment.read",
         "assignment.grade",
+
         "enrollment.read",
+
         "submission.read",
         "submission.grade",
+
         "comment.read",
+
         "file.read",
+
+        "announcement.read",
+
+        "discussion.create",
+        "discussion.read",
+        "discussion.update",
+        "discussion.close",
+
+        "discussion_reply.create",
+        "discussion_reply.update",
+        "discussion_reply.delete",
     ],
 
     "student": [
         "course.read",
         "lesson.read",
+
         "assignment.read",
         "enrollment.read",
+
         "submission.create",
         "submission.read",
         "submission.update",
+
         "comment.create",
         "comment.read",
+
         "file.read",
+
+        "announcement.read",
+
+        "discussion.create",
+        "discussion.read",
+
+        "discussion_reply.create",
     ],
 }
 
