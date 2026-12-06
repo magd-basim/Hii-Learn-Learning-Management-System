@@ -1,4 +1,5 @@
 
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -10,7 +11,6 @@ from app_resource.core.exceptions import (
     ResourceAccessDeniedErrorMB,
     UserNotFoundErrorMB,
 )
-from app_resource.models.course import CourseModelMB
 from app_resource.models.course_content import (
     CourseSectionModelMB,
     LessonModelMB,
@@ -22,6 +22,9 @@ from app_resource.repositories.course_content_repository import (
     LessonRepositoryMB,
 )
 from app_resource.repositories.course_repository import CourseRepositoryMB
+from app_resource.repositories.stored_file_repository import (
+    StoredFileRepositoryMB,
+)
 from app_resource.schemas.course_content import (
     CourseSectionCreateSchemaMB,
     CourseSectionUpdateSchemaMB,
@@ -44,6 +47,7 @@ class CourseContentBaseServiceMB:
         self.section_repository = CourseSectionRepositoryMB(db)
         self.lesson_repository = LessonRepositoryMB(db)
         self.material_repository = LessonMaterialRepositoryMB(db)
+        self.file_repository = StoredFileRepositoryMB(db)
         self.authorization_service = AuthorizationServiceMB(db)
 
     def get_courseMB(self, course_id: int):
@@ -88,17 +92,11 @@ class CourseContentBaseServiceMB:
 
         return material
 
-    def get_course_for_sectionMB(
-        self,
-        section: CourseSectionModelMB,
-    ):
+    def get_course_for_sectionMB(self, section: CourseSectionModelMB):
 
         return self.get_courseMB(section.course_id)
 
-    def get_course_for_lessonMB(
-        self,
-        lesson: LessonModelMB,
-    ):
+    def get_course_for_lessonMB(self, lesson: LessonModelMB):
 
         section = self.get_sectionMB(lesson.section_id)
 
@@ -126,9 +124,9 @@ class CourseContentBaseServiceMB:
     ):
 
         if not self.check_course_permissionMB(
-            user_id=user_id,
-            course_id=course_id,
-            permission_code=permission_code,
+            user_id,
+            course_id,
+            permission_code,
         ):
             raise PermissionDeniedErrorMB(
                 "You do not have permission to manage this course"
@@ -178,9 +176,9 @@ class CourseContentBaseServiceMB:
             )
 
         if self.check_course_permissionMB(
-            user_id=user_id,
-            course_id=course.id,
-            permission_code="course.update",
+            user_id,
+            course.id,
+            "course.update",
         ):
             return True
 
@@ -191,8 +189,8 @@ class CourseContentBaseServiceMB:
             return True
 
         if self.user_has_course_student_roleMB(
-            user_id=user_id,
-            course_id=course.id,
+            user_id,
+            course.id,
         ):
             return True
 
@@ -272,36 +270,33 @@ class CourseSectionServiceMB(CourseContentBaseServiceMB):
 
         if user_id is not None:
 
-            can_manage = self.check_course_permissionMB(
+            if self.check_course_permissionMB(
                 user_id,
                 course_id,
                 "course.update",
-            )
-
-            if can_manage:
+            ):
                 return self.section_repository.get_sections_by_courseMB(
                     course_id
                 )
 
-            is_student = self.user_has_course_student_roleMB(
-                user_id,
-                course_id,
-            )
-
-            if is_student and course.status == "published":
+            if (
+                self.user_has_course_student_roleMB(
+                    user_id,
+                    course_id,
+                )
+                and course.status == "published"
+            ):
                 return self.section_repository.get_sections_by_courseMB(
                     course_id,
                     published_only=True,
                 )
 
-        if course.status != "published":
+        if (
+            course.status != "published"
+            or course.visibility not in ("public", "unlisted")
+        ):
             raise ResourceAccessDeniedErrorMB(
                 "This course is not publicly available"
-            )
-
-        if course.visibility not in ("public", "unlisted"):
-            raise ResourceAccessDeniedErrorMB(
-                "This course is private"
             )
 
         return self.section_repository.get_sections_by_courseMB(
@@ -404,9 +399,8 @@ class CourseSectionServiceMB(CourseContentBaseServiceMB):
         )
 
         current_ids = {section.id for section in sections}
-        requested_ids = set(reorder_data.item_ids)
 
-        if requested_ids != current_ids:
+        if set(reorder_data.item_ids) != current_ids:
             raise ValueError(
                 "Reorder list must contain every section in this course exactly once"
             )
@@ -491,7 +485,6 @@ class CourseSectionServiceMB(CourseContentBaseServiceMB):
         published_lessons = []
 
         for section in sections:
-
             published_lessons.extend(
                 self.lesson_repository.get_published_lessonsMB(
                     section.id
@@ -637,23 +630,22 @@ class LessonServiceMB(CourseContentBaseServiceMB):
 
         if user_id is not None:
 
-            can_manage = self.check_course_permissionMB(
+            if self.check_course_permissionMB(
                 user_id,
                 course.id,
                 "course.update",
-            )
-
-            if can_manage:
+            ):
                 return self.lesson_repository.get_lessons_by_sectionMB(
                     section_id
                 )
 
-            is_student = self.user_has_course_student_roleMB(
-                user_id,
-                course.id,
-            )
-
-            if is_student and course.status == "published":
+            if (
+                self.user_has_course_student_roleMB(
+                    user_id,
+                    course.id,
+                )
+                and course.status == "published"
+            ):
                 return self.lesson_repository.get_lessons_by_sectionMB(
                     section_id,
                     published_only=True,
@@ -780,7 +772,7 @@ class LessonServiceMB(CourseContentBaseServiceMB):
         self.require_course_permissionMB(
             user_id,
             course.id,
-            "lesson.publish",
+            "course.publish",
         )
 
         if course.status == "archived":
@@ -834,7 +826,7 @@ class LessonServiceMB(CourseContentBaseServiceMB):
         self.require_course_permissionMB(
             user_id,
             course.id,
-            "lesson.publish",
+            "course.publish",
         )
 
         try:
@@ -871,9 +863,8 @@ class LessonServiceMB(CourseContentBaseServiceMB):
         )
 
         current_ids = {lesson.id for lesson in lessons}
-        requested_ids = set(reorder_data.item_ids)
 
-        if requested_ids != current_ids:
+        if set(reorder_data.item_ids) != current_ids:
             raise ValueError(
                 "Reorder list must contain every lesson in this section exactly once"
             )
@@ -942,8 +933,53 @@ class LessonMaterialServiceMB(CourseContentBaseServiceMB):
         self.require_course_permissionMB(
             user_id,
             course.id,
-            "file.create",
+            "file.upload",
         )
+
+        stored_file_id_match = re.fullmatch(
+            r"/api/v1/files/([1-9][0-9]*)/download",
+            material_data.file_url,
+        )
+
+        if stored_file_id_match:
+
+            stored_file_id = int(
+                stored_file_id_match.group(1)
+            )
+
+            stored_file = self.file_repository.get_file_by_idMB(
+                stored_file_id
+            )
+
+            if not stored_file:
+                raise UserNotFoundErrorMB(
+                    "Uploaded file was not found"
+                )
+
+            owns_file = stored_file.uploaded_by == user_id
+
+            can_read_all_files = (
+                self.authorization_service.check_user_permissionMB(
+                    user_id=user_id,
+                    permission_code="file.read",
+                    scope_type="system",
+                    scope_id=None,
+                )
+            )
+
+            if not owns_file and not can_read_all_files:
+                raise PermissionDeniedErrorMB(
+                    "You cannot attach a file uploaded by another user"
+                )
+
+            if (
+                stored_file.file_size != material_data.file_size
+                or stored_file.file_extension.lstrip(".").lower()
+                != material_data.file_type.lower()
+            ):
+                raise ValueError(
+                    "Material metadata does not match the uploaded file"
+                )
 
         try:
 

@@ -1,4 +1,5 @@
 
+import re
 from datetime import datetime
 from typing import Literal
 from urllib.parse import urlparse
@@ -252,6 +253,12 @@ class LessonMaterialCreateSchemaMB(BaseModel):
     @field_validator("file_url")
     @classmethod
     def validate_material_urlMB(cls, value: str):
+
+        if re.fullmatch(
+            r"/api/v1/files/[1-9][0-9]*/download",
+            value,
+        ):
+            return value
 
         parsed_url = urlparse(value)
 
