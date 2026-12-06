@@ -25,6 +25,7 @@ from app_resource.models.course_content import (
     LessonMaterialModelMB,
 )
 from app_resource.models.stored_file import StoredFileModelMB
+from app_resource.models.enrollment import EnrollmentModelMB
 
 
 __all__ = [
@@ -52,4 +53,5 @@ __all__ = [
     "LessonModelMB",
     "LessonMaterialModelMB",
     "StoredFileModelMB",
+    "EnrollmentModelMB",
 ]
