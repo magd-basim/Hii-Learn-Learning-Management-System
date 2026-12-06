@@ -1,9 +1,11 @@
+
 from datetime import datetime, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app_resource.models.role import RoleModelMB
+from app_resource.models.user import UserModelMB
 from app_resource.models.user_role import UserRoleModelMB
 
 
@@ -64,9 +66,13 @@ class RoleRepositoryMB:
                 RoleModelMB.is_active.is_(True)
             )
 
-        statement = statement.order_by(RoleModelMB.name)
+        statement = statement.order_by(
+            RoleModelMB.name
+        )
 
-        return list(self.db.scalars(statement).all())
+        return list(
+            self.db.scalars(statement).all()
+        )
 
     def update_roleMB(
         self,
@@ -82,7 +88,10 @@ class RoleRepositoryMB:
 
         return role
 
-    def delete_roleMB(self, role: RoleModelMB):
+    def delete_roleMB(
+        self,
+        role: RoleModelMB,
+    ):
 
         self.db.delete(role)
         self.db.flush()
@@ -92,7 +101,9 @@ class RoleRepositoryMB:
         assignment_data: dict,
     ):
 
-        assignment = UserRoleModelMB(**assignment_data)
+        assignment = UserRoleModelMB(
+            **assignment_data
+        )
 
         self.db.add(assignment)
         self.db.flush()
@@ -107,7 +118,9 @@ class RoleRepositoryMB:
         scope_key: str,
     ):
 
-        statement = select(UserRoleModelMB).where(
+        statement = select(
+            UserRoleModelMB
+        ).where(
             UserRoleModelMB.user_id == user_id,
             UserRoleModelMB.role_id == role_id,
             UserRoleModelMB.scope_key == scope_key,
@@ -123,7 +136,7 @@ class RoleRepositoryMB:
         active_only: bool = True,
     ):
 
-        now = datetime.now(timezone.utc)
+        current_time = datetime.now(timezone.utc)
 
         statement = (
             select(UserRoleModelMB)
@@ -131,42 +144,54 @@ class RoleRepositoryMB:
                 RoleModelMB,
                 RoleModelMB.id == UserRoleModelMB.role_id,
             )
+            .join(
+                UserModelMB,
+                UserModelMB.id == UserRoleModelMB.user_id,
+            )
             .where(
                 UserRoleModelMB.user_id == user_id,
             )
         )
 
         if active_only:
+
             statement = statement.where(
+                UserModelMB.is_active.is_(True),
                 UserRoleModelMB.is_active.is_(True),
                 RoleModelMB.is_active.is_(True),
                 or_(
                     UserRoleModelMB.starts_at.is_(None),
-                    UserRoleModelMB.starts_at <= now,
+                    UserRoleModelMB.starts_at <= current_time,
                 ),
                 or_(
                     UserRoleModelMB.expires_at.is_(None),
-                    UserRoleModelMB.expires_at > now,
+                    UserRoleModelMB.expires_at > current_time,
                 ),
             )
 
         if scope_type == "system":
+
             statement = statement.where(
                 UserRoleModelMB.scope_type == "system"
             )
 
         elif scope_type == "course":
+
             statement = statement.where(
                 or_(
                     UserRoleModelMB.scope_type == "system",
                     (
                         (UserRoleModelMB.scope_type == "course")
-                        & (UserRoleModelMB.scope_id == scope_id)
+                        & (
+                            UserRoleModelMB.scope_id
+                            == scope_id
+                        )
                     ),
                 )
             )
 
         elif scope_type is not None:
+
             statement = statement.where(
                 UserRoleModelMB.scope_type == scope_type
             )
@@ -175,7 +200,9 @@ class RoleRepositoryMB:
             UserRoleModelMB.assigned_at.desc()
         )
 
-        return list(self.db.scalars(statement).all())
+        return list(
+            self.db.scalars(statement).all()
+        )
 
     def update_user_role_assignmentMB(
         self,
