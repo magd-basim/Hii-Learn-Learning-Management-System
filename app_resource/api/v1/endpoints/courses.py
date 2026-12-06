@@ -102,6 +102,52 @@ def get_my_courses_endpointMB(
 
 
 @router.get(
+    "/public/{slug}",
+    response_model=CourseResponseSchemaMB,
+)
+def get_public_course_by_slug_endpointMB(
+    slug: str,
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    course_service = CourseServiceMB(db)
+
+    return course_service.get_public_course_by_slugMB(slug)
+
+
+@router.delete(
+    "/{course_id}/instructors/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_course_instructor_endpointMB(
+    course_id: int,
+    user_id: int,
+    role_code: str = Query(
+        default="instructor",
+        pattern=r"^(instructor|assistant_instructor)$",
+    ),
+    current_user: UserModelMB = Depends(
+        require_permissionMB(
+            "course.assign_instructor",
+            scope_type="course",
+            scope_id_param="course_id",
+        )
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    course_service = CourseServiceMB(db)
+
+    course_service.remove_instructorMB(
+        course_id=course_id,
+        user_id=user_id,
+        role_code=role_code,
+    )
+
+    return None
+
+
+@router.get(
     "/{course_id}",
     response_model=CourseResponseSchemaMB,
 )

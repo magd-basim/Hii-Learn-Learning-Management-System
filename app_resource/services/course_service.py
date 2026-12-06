@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from math import ceil
 from unicodedata import normalize
+from sqlalchemy import select
 
+from app_resource.models.user_role import UserRoleModelMB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -359,12 +361,72 @@ class CourseServiceMB:
             self.db.rollback()
             raise
 
-    def archive_courseMB(self, course_id: int):
+    def get_public_course_by_slugMB(self, slug: str):
 
+        course = self.course_repository.get_course_by_slugMB(
+            slug
+        )
+
+        if (
+            not course
+            or course.status != "published"
+            or course.visibility not in ("public", "unlisted")
+        ):
+            raise UserNotFoundErrorMB("Published course not found")
+
+        return course
+
+    def remove_instructorMB(
+        self,
+        course_id: int,
+        user_id: int,
+        role_code: str,
+    ):
+
+        self.get_courseMB(course_id)
+
+        role = self.role_repository.get_role_by_codeMB(
+            role_code
+        )
+
+        if not role or role.scope_type != "course":
+            raise UserNotFoundErrorMB("Course role not found")
+
+        assignment = (
+            self.role_repository.get_user_role_assignmentMB(
+                user_id=user_id,
+                role_id=role.id,
+                scope_key=f"course:{course_id}",
+            )
+        )
+
+        if not assignment or not assignment.is_active:
+            raise UserNotFoundErrorMB(
+                "Active instructor assignment was not found"
+            )
+
+        try:
+
+            self.role_repository.update_user_role_assignmentMB(
+                assignment,
+                {"is_active": False},
+            )
+
+            self.db.commit()
+
+            return True
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+
+    def archive_courseMB(self, course_id: int):
         return self.update_course_statusMB(
             course_id=course_id,
             new_status="archived",
         )
+
 
     def delete_courseMB(self, course_id: int):
 
@@ -377,6 +439,20 @@ class CourseServiceMB:
             )
 
         try:
+
+            assignments_statement = select(
+                UserRoleModelMB
+            ).where(
+                UserRoleModelMB.scope_type == "course",
+                UserRoleModelMB.scope_id == course_id,
+            )
+
+            assignments = list(
+                self.db.scalars(assignments_statement).all()
+            )
+
+            for assignment in assignments:
+                self.db.delete(assignment)
 
             self.course_repository.delete_courseMB(course)
 
@@ -394,6 +470,7 @@ class CourseServiceMB:
             self.db.rollback()
             raise
 
+    
     def assign_instructorMB(
         self,
         course_id: int,

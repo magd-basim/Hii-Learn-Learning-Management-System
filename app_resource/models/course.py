@@ -1,4 +1,4 @@
-
+from decimal import Decimal
 from datetime import datetime
 
 from sqlalchemy import (
@@ -42,6 +42,12 @@ class CourseModelMB(Base):
         Index("ix_courses_status_created_at", "status", "created_at"),
         Index("ix_courses_created_by", "created_by"),
         Index("ix_courses_visibility_status", "visibility", "status"),
+
+        CheckConstraint(
+            "(is_free = TRUE AND price = 0) OR "
+            "(is_free = FALSE AND price > 0)",
+            name="ck_courses_free_price_consistency",
+        ),
     )
 
     id: Mapped[int] = mapped_column(
@@ -88,9 +94,9 @@ class CourseModelMB(Base):
         nullable=False,
     )
 
-    price: Mapped[float] = mapped_column(
+    price: Mapped[Decimal] = mapped_column(
         Numeric(10, 2),
-        default=0,
+         default=Decimal("0.00"),
         nullable=False,
     )
 
