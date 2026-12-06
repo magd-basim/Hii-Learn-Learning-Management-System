@@ -1,3 +1,4 @@
+
 import pytest
 
 from fastapi.testclient import TestClient
@@ -78,4 +79,95 @@ def mark_user_verifiedMB(db_session):
     def mark_verifiedMB(email: str):
 
         user = db_session.query(UserModelMB).filter(
-            UserModelMB.email
+            UserModelMB.email == email
+        ).first()
+
+        if user is None:
+            raise ValueError(
+                f"User with email {email} was not found"
+            )
+
+        user.is_verified = True
+
+        db_session.flush()
+
+        return user
+
+    return mark_verifiedMB
+
+
+@pytest.fixture()
+def client(db_session):
+
+    previous_audit_session_factory = getattr(
+        app.state,
+        "audit_session_factory",
+        None,
+    )
+
+    had_previous_audit_session_factory = hasattr(
+        app.state,
+        "audit_session_factory",
+    )
+
+    previous_db_override = app.dependency_overrides.get(
+        get_db_sessionMB
+    )
+
+    def override_get_db_sessionMB():
+
+        yield db_session
+
+    app.dependency_overrides[
+        get_db_sessionMB
+    ] = override_get_db_sessionMB
+
+    app.state.audit_session_factory = (
+        lambda: TestingSessionLocal(
+            bind=db_session.get_bind()
+        )
+    )
+
+    try:
+
+        with TestClient(app) as test_client:
+            yield test_client
+
+    finally:
+
+        if previous_db_override is None:
+            app.dependency_overrides.pop(
+                get_db_sessionMB,
+                None,
+            )
+        else:
+            app.dependency_overrides[
+                get_db_sessionMB
+            ] = previous_db_override
+
+        if had_previous_audit_session_factory:
+            app.state.audit_session_factory = (
+                previous_audit_session_factory
+            )
+        else:
+            delattr(
+                app.state,
+                "audit_session_factory",
+            )
+
+
+@pytest.fixture
+def disable_real_email_delivery(monkeypatch):
+
+    def fake_send_emailMB(
+        self,
+        *args,
+        **kwargs,
+    ):
+        return True
+
+    monkeypatch.setattr(
+        EmailServiceMB,
+        "send_emailMB",
+        fake_send_emailMB,
+    )
