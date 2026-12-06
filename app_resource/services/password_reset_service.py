@@ -1,7 +1,9 @@
+
 import hashlib
 import secrets
 
 from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
 
 from app_resource.core.config import settings
@@ -21,6 +23,7 @@ from app_resource.repositories.password_reset_repository import (
     PasswordResetRepositoryMB,
 )
 from app_resource.repositories.auth_repository import AuthRepositoryMB
+from app_resource.repositories.session_repository import SessionRepositoryMB
 from app_resource.services.email_service import EmailServiceMB
 
 
@@ -31,7 +34,18 @@ class PasswordResetServiceMB:
         self.user_repository = UserRepositoryMB(db)
         self.token_repository = PasswordResetRepositoryMB(db)
         self.auth_repository = AuthRepositoryMB(db)
+        self.session_repository = SessionRepositoryMB(db)
         self.email_service = EmailServiceMB()
+
+    @staticmethod
+    def normalize_datetimeMB(
+        value: datetime,
+    ) -> datetime:
+
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+
+        return value.astimezone(timezone.utc)
 
     def generate_password_reset_tokenMB(self):
 
@@ -73,7 +87,7 @@ class PasswordResetServiceMB:
             self.token_repository.create_password_reset_tokenMB(
                 user_id=user.id,
                 token_hash=token_hash,
-                expires_at=expires_at
+                expires_at=expires_at,
             )
 
             self.db.commit()
@@ -84,7 +98,7 @@ class PasswordResetServiceMB:
 
         self.email_service.send_password_reset_emailMB(
             user.email,
-            token
+            token,
         )
 
         return {
@@ -114,21 +128,40 @@ class PasswordResetServiceMB:
 
         now = datetime.now(timezone.utc)
 
-        if record.expires_at <= now:
+        expires_at = self.normalize_datetimeMB(
+            record.expires_at
+        )
+
+        if expires_at <= now:
             raise PasswordResetTokenExpiredErrorMB(
                 "Password reset token expired"
             )
 
         return record
 
+    def revoke_user_authentication_sessionsMB(
+        self,
+        user_id: int,
+    ):
+
+        self.session_repository.revoke_all_user_sessionsMB(
+            user_id
+        )
+
+        self.auth_repository.revoke_all_user_refresh_tokensMB(
+            user_id
+        )
+
     def reset_user_passwordMB(
         self,
         token: str,
-        new_password: str
+        new_password: str,
     ):
 
         try:
-            record = self.validate_password_reset_tokenMB(token)
+            record = self.validate_password_reset_tokenMB(
+                token
+            )
 
             user = self.user_repository.get_user_by_idMB(
                 record.user_id
@@ -139,7 +172,7 @@ class PasswordResetServiceMB:
 
             self.user_repository.update_user_passwordMB(
                 user,
-                hash_passwordMB(new_password)
+                hash_passwordMB(new_password),
             )
 
             self.token_repository.mark_password_reset_token_as_usedMB(
@@ -150,7 +183,7 @@ class PasswordResetServiceMB:
                 user.id
             )
 
-            self.auth_repository.revoke_all_user_refresh_tokensMB(
+            self.revoke_user_authentication_sessionsMB(
                 user.id
             )
 
@@ -168,7 +201,7 @@ class PasswordResetServiceMB:
         self,
         user_id: int,
         current_password: str,
-        new_password: str
+        new_password: str,
     ):
 
         try:
@@ -179,7 +212,7 @@ class PasswordResetServiceMB:
 
             if not user.hashed_password or not verify_passwordMB(
                 current_password,
-                user.hashed_password
+                user.hashed_password,
             ):
                 raise InvalidCurrentPasswordErrorMB(
                     "Current password is incorrect"
@@ -187,14 +220,14 @@ class PasswordResetServiceMB:
 
             self.user_repository.update_user_passwordMB(
                 user,
-                hash_passwordMB(new_password)
+                hash_passwordMB(new_password),
             )
 
             self.token_repository.revoke_user_password_reset_tokensMB(
                 user.id
             )
 
-            self.auth_repository.revoke_all_user_refresh_tokensMB(
+            self.revoke_user_authentication_sessionsMB(
                 user.id
             )
 

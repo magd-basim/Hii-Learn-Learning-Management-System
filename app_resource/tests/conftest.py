@@ -55,6 +55,7 @@ def prepare_test_databaseMB():
 def db_session():
 
     connection = test_engine.connect()
+
     transaction = connection.begin()
 
     db = TestingSessionLocal(
@@ -62,9 +63,11 @@ def db_session():
     )
 
     try:
+
         yield db
 
     finally:
+
         db.close()
 
         if transaction.is_active:
@@ -99,6 +102,10 @@ def mark_user_verifiedMB(db_session):
 @pytest.fixture()
 def client(db_session):
 
+    previous_dependency_overrides = (
+        app.dependency_overrides.copy()
+    )
+
     previous_audit_session_factory = getattr(
         app.state,
         "audit_session_factory",
@@ -108,10 +115,6 @@ def client(db_session):
     had_previous_audit_session_factory = hasattr(
         app.state,
         "audit_session_factory",
-    )
-
-    previous_db_override = app.dependency_overrides.get(
-        get_db_sessionMB
     )
 
     def override_get_db_sessionMB():
@@ -135,21 +138,20 @@ def client(db_session):
 
     finally:
 
-        if previous_db_override is None:
-            app.dependency_overrides.pop(
-                get_db_sessionMB,
-                None,
-            )
-        else:
-            app.dependency_overrides[
-                get_db_sessionMB
-            ] = previous_db_override
+        app.dependency_overrides.clear()
+
+        app.dependency_overrides.update(
+            previous_dependency_overrides
+        )
 
         if had_previous_audit_session_factory:
+
             app.state.audit_session_factory = (
                 previous_audit_session_factory
             )
+
         else:
+
             delattr(
                 app.state,
                 "audit_session_factory",
@@ -164,6 +166,7 @@ def disable_real_email_delivery(monkeypatch):
         *args,
         **kwargs,
     ):
+
         return True
 
     monkeypatch.setattr(

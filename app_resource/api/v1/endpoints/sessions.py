@@ -1,16 +1,28 @@
-from fastapi import APIRouter, Depends, Request, HTTPException, status
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    Request,
+    HTTPException,
+    status,
+)
+
 from sqlalchemy.orm import Session
 
 from app_resource.api.dependencies import (
     get_db_sessionMB,
     get_current_authenticated_userMB,
 )
+
 from app_resource.core.security import decode_access_tokenMB
+
 from app_resource.models.user import UserModelMB
+
 from app_resource.schemas.session import (
     UserSessionResponseSchemaMB,
     SessionActionResponseSchemaMB,
 )
+
 from app_resource.services.session_service import SessionServiceMB
 
 
@@ -25,15 +37,19 @@ def get_current_session_keyMB(
     current_user: UserModelMB,
 ):
 
-    authorization_header = request.headers.get("Authorization")
+    authorization_header = request.headers.get(
+        "Authorization"
+    )
 
     if not authorization_header:
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication token is required",
         )
 
     try:
+
         scheme, token = authorization_header.split(" ", 1)
 
         if scheme.lower() != "bearer":
@@ -55,6 +71,7 @@ def get_current_session_keyMB(
         return session_key
 
     except Exception:
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token",
@@ -76,6 +93,26 @@ def get_user_sessions_endpointMB(
 
     return session_service.get_user_sessionsMB(
         current_user.id
+    )
+
+
+@router.get(
+    "/{session_key}",
+    response_model=UserSessionResponseSchemaMB,
+)
+def get_user_session_details_endpointMB(
+    session_key: str,
+    current_user: UserModelMB = Depends(
+        get_current_authenticated_userMB
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+
+    session_service = SessionServiceMB(db)
+
+    return session_service.get_current_user_session_detailsMB(
+        user_id=current_user.id,
+        session_key=session_key,
     )
 
 

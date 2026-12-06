@@ -1,3 +1,4 @@
+
 import uuid
 
 from datetime import datetime, timedelta, timezone
@@ -17,8 +18,11 @@ from app_resource.repositories.auth_repository import (
 class SessionServiceMB:
 
     def __init__(self, db: Session):
+
         self.db = db
+
         self.session_repository = SessionRepositoryMB(db)
+
         self.auth_repository = AuthRepositoryMB(db)
 
     def detect_device_typeMB(
@@ -58,8 +62,6 @@ class SessionServiceMB:
         user_agent: str | None = None,
     ):
 
-        # Existing login flow sends User-Agent through device_name.
-        # Keep backward compatibility with that flow.
         actual_user_agent = user_agent or device_name
 
         actual_device_type = (
@@ -111,14 +113,40 @@ class SessionServiceMB:
         if expires_at <= now:
             return None
 
-        if user_id is not None and session_record.user_id != user_id:
+        if (
+            user_id is not None
+            and session_record.user_id != user_id
+        ):
             return None
 
         return session_record
 
-    def get_user_sessionsMB(self, user_id: int):
+    def get_user_sessionsMB(
+        self,
+        user_id: int,
+    ):
 
-        return self.session_repository.get_user_sessionsMB(user_id)
+        return self.session_repository.get_user_sessionsMB(
+            user_id
+        )
+
+    def get_current_user_session_detailsMB(
+        self,
+        user_id: int,
+        session_key: str,
+    ):
+
+        session_record = self.get_active_sessionMB(
+            session_key=session_key,
+            user_id=user_id,
+        )
+
+        if not session_record:
+            raise UserNotFoundErrorMB(
+                "Session not found"
+            )
+
+        return session_record
 
     def revoke_user_sessionMB(
         self,
@@ -127,6 +155,7 @@ class SessionServiceMB:
     ):
 
         try:
+
             session_record = (
                 self.session_repository.get_session_by_keyMB(
                     session_key,
@@ -134,8 +163,13 @@ class SessionServiceMB:
                 )
             )
 
-            if not session_record or session_record.user_id != user_id:
-                raise UserNotFoundErrorMB("Session not found")
+            if (
+                not session_record
+                or session_record.user_id != user_id
+            ):
+                raise UserNotFoundErrorMB(
+                    "Session not found"
+                )
 
             self.session_repository.revoke_sessionMB(
                 session_record
@@ -150,6 +184,7 @@ class SessionServiceMB:
             return True
 
         except Exception:
+
             self.db.rollback()
             raise
 
@@ -160,6 +195,7 @@ class SessionServiceMB:
     ):
 
         try:
+
             sessions = self.session_repository.get_user_sessionsMB(
                 user_id
             )
@@ -186,12 +222,17 @@ class SessionServiceMB:
             return revoked_count
 
         except Exception:
+
             self.db.rollback()
             raise
 
-    def revoke_all_user_sessionsMB(self, user_id: int):
+    def revoke_all_user_sessionsMB(
+        self,
+        user_id: int,
+    ):
 
         try:
+
             self.session_repository.revoke_all_user_sessionsMB(
                 user_id
             )
@@ -205,10 +246,14 @@ class SessionServiceMB:
             return True
 
         except Exception:
+
             self.db.rollback()
             raise
 
-    def update_session_activityMB(self, session_record):
+    def update_session_activityMB(
+        self,
+        session_record,
+    ):
 
         return self.session_repository.update_session_activityMB(
             session_record

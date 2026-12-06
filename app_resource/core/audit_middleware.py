@@ -1,3 +1,4 @@
+
 import logging
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -36,26 +37,90 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
         ):
             return "PERMISSION_DENIAL"
 
+        # Failed operations must never be logged as completed.
+        if status_code >= 400:
+
+            if path in (
+                "/api/v1/auth/login",
+                "/api/v1/auth/login/verify-two-factor",
+            ):
+                return "LOGIN_FAILURE"
+
+            if path == "/api/v1/auth/google/callback":
+                return "GOOGLE_LOGIN_FAILED"
+
+            if path.startswith("/api/v1/auth/password/"):
+
+                if path.endswith("/reset"):
+                    return "PASSWORD_RESET_FAILED"
+
+                if path.endswith("/change"):
+                    return "PASSWORD_CHANGE_FAILED"
+
+                if path.endswith("/forgot"):
+                    return "PASSWORD_RESET_REQUEST_FAILED"
+
+            if path.startswith("/api/v1/auth/email-verification/"):
+
+                return "EMAIL_VERIFICATION_OPERATION_FAILED"
+
+            if path.startswith("/api/v1/two-factor/"):
+                return "TWO_FACTOR_OPERATION_FAILED"
+
+            if path.startswith("/api/v1/auth/sessions"):
+
+                if (
+                    method == "DELETE"
+                    or path.endswith("/revoke-others")
+                ):
+                    return "SESSION_MANAGEMENT_FAILED"
+
+            if (
+                path.startswith("/api/v1/auth/external-accounts/")
+                and method == "DELETE"
+            ):
+                return "EXTERNAL_ACCOUNT_UNLINK_FAILED"
+
+            if path == "/api/v1/permissions/direct":
+                return "DIRECT_PERMISSION_OPERATION_FAILED"
+
+            if path.startswith("/api/v1/permissions/users/"):
+
+                if "/direct/" in path:
+                    return "DIRECT_PERMISSION_OPERATION_FAILED"
+
+            if path.startswith("/api/v1/permissions/denials/"):
+
+                return "PERMISSION_DENIAL_OPERATION_FAILED"
+
+            if path == "/api/v1/permissions/denials":
+                return "PERMISSION_DENIAL_OPERATION_FAILED"
+
+            if (
+                path.startswith("/api/v1/roles/")
+                and "/permissions" in path
+            ):
+                return "ROLE_PERMISSION_OPERATION_FAILED"
+
+            if path.startswith("/api/v1/roles"):
+                return "ROLE_MANAGEMENT_FAILED"
+
+            if path.startswith("/api/v1/permissions"):
+                return "PERMISSION_MANAGEMENT_FAILED"
+
+            return None
+
+        # Authentication events.
+        if (method, path) in self.AUTH_AUDIT_ACTIONS:
+            return self.AUTH_AUDIT_ACTIONS[(method, path)]
+
         if (
             method == "POST"
             and path == "/api/v1/auth/login/verify-two-factor"
         ):
-            if status_code >= 400:
-                return "LOGIN_FAILURE"
-
             return None
 
-        if (method, path) in self.AUTH_AUDIT_ACTIONS:
-
-            if status_code < 400:
-                return self.AUTH_AUDIT_ACTIONS[(method, path)]
-
-            if path == "/api/v1/auth/login":
-                return "LOGIN_FAILURE"
-
-            return None
-
-        # Session management events.
+        # Session management.
         if path.startswith("/api/v1/auth/sessions"):
 
             if method == "DELETE":
@@ -67,7 +132,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             ):
                 return "OTHER_SESSIONS_REVOKED"
 
-        # Password security events.
+        # Password security.
         if path.startswith("/api/v1/auth/password/"):
 
             if method == "POST":
@@ -81,7 +146,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
                 if path.endswith("/change"):
                     return "PASSWORD_CHANGED"
 
-        # Email verification events.
+        # Email verification.
         if path.startswith("/api/v1/auth/email-verification/"):
 
             if method == "POST":
@@ -95,7 +160,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
                 if path.endswith("/confirm"):
                     return "EMAIL_VERIFICATION_COMPLETED"
 
-        # Two-factor authentication events.
+        # Two-factor authentication.
         if path.startswith("/api/v1/two-factor/"):
 
             if method == "POST":
@@ -118,23 +183,50 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
                 if path.endswith("/recovery-codes/regenerate"):
                     return "RECOVERY_CODES_REGENERATED"
 
-        # External authentication and account linking.
+        # Google authentication.
         if path.startswith("/api/v1/auth/google/"):
 
             if path.endswith("/callback") and method == "GET":
-                if status_code < 400:
-                    return "GOOGLE_LOGIN_COMPLETED"
+                return "GOOGLE_LOGIN_COMPLETED"
 
             if path.endswith("/link") and method == "GET":
                 return "GOOGLE_ACCOUNT_LINK_STARTED"
 
+        # External account management.
         if (
             path.startswith("/api/v1/auth/external-accounts/")
             and method == "DELETE"
         ):
             return "EXTERNAL_ACCOUNT_UNLINKED"
 
-        # Role-permission assignment events.
+        # Direct permission management.
+        if (
+            path == "/api/v1/permissions/direct"
+            and method == "POST"
+        ):
+            return "DIRECT_PERMISSION_GRANTED"
+
+        if (
+            path.startswith("/api/v1/permissions/users/")
+            and "/direct/" in path
+            and method == "DELETE"
+        ):
+            return "DIRECT_PERMISSION_REVOKED"
+
+        # Explicit permission denial.
+        if (
+            path == "/api/v1/permissions/denials"
+            and method == "POST"
+        ):
+            return "PERMISSION_DENIAL_CREATED"
+
+        if (
+            path.startswith("/api/v1/permissions/denials/")
+            and method == "DELETE"
+        ):
+            return "PERMISSION_DENIAL_REMOVED"
+
+        # Role-permission assignments.
         if (
             path.startswith("/api/v1/roles/")
             and "/permissions" in path
@@ -146,7 +238,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             if method == "DELETE":
                 return "PERMISSION_REMOVED_FROM_ROLE"
 
-        # Role management events.
+        # Role management.
         if path.startswith("/api/v1/roles"):
 
             if method == "POST" and path.endswith("/assign"):
@@ -164,7 +256,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             if method == "DELETE":
                 return "ROLE_DELETED"
 
-        # Permission management events.
+        # Permission management.
         if path.startswith("/api/v1/permissions"):
 
             if method == "POST":
@@ -196,12 +288,15 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
     ) -> Response:
 
         try:
+
             response = await call_next(request)
 
         except Exception:
+
             logger.exception(
                 "Unhandled request exception in audit middleware"
             )
+
             raise
 
         action = self.get_audit_actionMB(
@@ -231,6 +326,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
         db = session_factory()
 
         try:
+
             AuditServiceMB(db).record_user_actionMB(
                 user_id=user_id,
                 action=action,
@@ -245,6 +341,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             )
 
         except Exception:
+
             db.rollback()
 
             logger.exception(
@@ -252,6 +349,7 @@ class AuditMiddlewareMB(BaseHTTPMiddleware):
             )
 
         finally:
+
             db.close()
 
         return response

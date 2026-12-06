@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ def create_resourceMB(
     status="published",
     is_active=True,
 ):
+
     return SimpleNamespace(
         status=status,
         is_active=is_active,
@@ -17,6 +19,7 @@ def create_resourceMB(
 
 
 def create_courseMB(status="published"):
+
     return SimpleNamespace(
         status=status,
     )
@@ -26,6 +29,7 @@ def create_enrollmentMB(
     status="active",
     is_active=True,
 ):
+
     return SimpleNamespace(
         status=status,
         is_active=is_active,
@@ -37,10 +41,22 @@ def create_assignmentMB(
     deadline=None,
     extension_deadline=None,
 ):
+
     return SimpleNamespace(
         status=status,
         deadline=deadline,
         extension_deadline=extension_deadline,
+    )
+
+
+def create_submissionMB(
+    status="submitted",
+    is_active=True,
+):
+
+    return SimpleNamespace(
+        status=status,
+        is_active=is_active,
     )
 
 
@@ -246,31 +262,43 @@ def test_archived_resource_is_rejectedMB():
     ) is False
 
 
-def test_graded_submission_is_rejectedMB():
+def test_graded_submission_can_be_readMB():
 
     service = AttributeAccessServiceMB()
 
-    submission = SimpleNamespace(
-        status="graded",
-        is_active=True,
-    )
+    assert service.check_resource_state_accessMB(
+        create_submissionMB("graded"),
+        action="read",
+    ) is True
+
+
+def test_closed_submission_can_be_readMB():
+
+    service = AttributeAccessServiceMB()
 
     assert service.check_resource_state_accessMB(
-        submission
+        create_submissionMB("closed"),
+        action="read",
+    ) is True
+
+
+def test_graded_submission_cannot_be_updatedMB():
+
+    service = AttributeAccessServiceMB()
+
+    assert service.check_resource_state_accessMB(
+        create_submissionMB("graded"),
+        action="update",
     ) is False
 
 
-def test_closed_submission_is_rejectedMB():
+def test_closed_submission_cannot_be_updatedMB():
 
     service = AttributeAccessServiceMB()
 
-    submission = SimpleNamespace(
-        status="closed",
-        is_active=True,
-    )
-
     assert service.check_resource_state_accessMB(
-        submission
+        create_submissionMB("closed"),
+        action="update",
     ) is False
 
 
@@ -366,6 +394,7 @@ def test_instructor_can_manage_assigned_courseMB():
         assignment=create_assignmentMB(),
         user_role="instructor",
         user_is_course_instructor=True,
+        action="update",
     )
 
     assert result is True
@@ -375,33 +404,110 @@ def test_student_cannot_modify_graded_submissionMB():
 
     service = AttributeAccessServiceMB()
 
-    submission = SimpleNamespace(
-        status="graded",
-        is_active=True,
-    )
-
     result = service.evaluate_resource_access_conditionsMB(
         resource=create_resourceMB(),
-        submission=submission,
+        submission=create_submissionMB("graded"),
         user_role="student",
+        action="update",
     )
 
     assert result is False
+
+
+def test_student_can_read_graded_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        submission=create_submissionMB("graded"),
+        user_role="student",
+        action="read",
+    )
+
+    assert result is True
+
+
+def test_student_can_read_closed_submissionMB():
+
+    service = AttributeAccessServiceMB()
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        submission=create_submissionMB("closed"),
+        user_role="student",
+        action="read",
+    )
+
+    assert result is True
 
 
 def test_student_can_access_submitted_submissionMB():
 
     service = AttributeAccessServiceMB()
 
-    submission = SimpleNamespace(
-        status="submitted",
-        is_active=True,
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        submission=create_submissionMB("submitted"),
+        user_role="student",
+        action="read",
+    )
+
+    assert result is True
+
+
+def test_student_can_read_assignment_after_deadlineMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        - timedelta(hours=2),
     )
 
     result = service.evaluate_resource_access_conditionsMB(
         resource=create_resourceMB(),
-        submission=submission,
+        assignment=assignment,
         user_role="student",
+        action="read",
+    )
+
+    assert result is True
+
+
+def test_student_cannot_submit_assignment_after_deadlineMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        - timedelta(hours=2),
+    )
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        assignment=assignment,
+        user_role="student",
+        action="submit",
+    )
+
+    assert result is False
+
+
+def test_student_can_submit_before_deadlineMB():
+
+    service = AttributeAccessServiceMB()
+
+    assignment = create_assignmentMB(
+        deadline=datetime.now(timezone.utc)
+        + timedelta(hours=2),
+    )
+
+    result = service.evaluate_resource_access_conditionsMB(
+        resource=create_resourceMB(),
+        assignment=assignment,
+        user_role="student",
+        action="submit",
     )
 
     assert result is True

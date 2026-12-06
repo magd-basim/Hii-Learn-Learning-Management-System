@@ -4,12 +4,22 @@ from datetime import datetime, timezone
 
 class AttributeAccessServiceMB:
 
+    VALID_ACTIONS = (
+        "read",
+        "create",
+        "update",
+        "delete",
+        "submit",
+        "grade",
+    )
+
     def _get_attributeMB(
         self,
         resource,
         attribute_name: str,
         default=None,
     ):
+
         return getattr(
             resource,
             attribute_name,
@@ -17,6 +27,7 @@ class AttributeAccessServiceMB:
         )
 
     def _get_current_timeMB(self) -> datetime:
+
         return datetime.now(timezone.utc)
 
     def _normalize_datetimeMB(
@@ -25,7 +36,10 @@ class AttributeAccessServiceMB:
     ) -> datetime:
 
         if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
+
+            return value.replace(
+                tzinfo=timezone.utc
+            )
 
         return value.astimezone(timezone.utc)
 
@@ -70,7 +84,10 @@ class AttributeAccessServiceMB:
             "status",
         )
 
-        if assignment_status in ("closed", "graded"):
+        if assignment_status in (
+            "closed",
+            "graded",
+        ):
             return False
 
         deadline = self._get_attributeMB(
@@ -85,7 +102,9 @@ class AttributeAccessServiceMB:
             current_time or self._get_current_timeMB()
         )
 
-        deadline = self._normalize_datetimeMB(deadline)
+        deadline = self._normalize_datetimeMB(
+            deadline
+        )
 
         if now <= deadline:
             return True
@@ -131,9 +150,13 @@ class AttributeAccessServiceMB:
     def check_resource_state_accessMB(
         self,
         resource,
+        action: str = "read",
     ) -> bool:
 
         if resource is None:
+            return False
+
+        if action not in self.VALID_ACTIONS:
             return False
 
         resource_status = self._get_attributeMB(
@@ -154,9 +177,14 @@ class AttributeAccessServiceMB:
             "deleted",
             "archived",
             "disabled",
+        ):
+            return False
+
+        if resource_status in (
             "closed",
             "graded",
-        ):
+        ) and action != "read":
+
             return False
 
         return True
@@ -171,9 +199,16 @@ class AttributeAccessServiceMB:
         user_role: str | None = None,
         current_time: datetime | None = None,
         user_is_course_instructor: bool | None = None,
+        action: str = "read",
     ) -> bool:
 
-        if not self.check_resource_state_accessMB(resource):
+        if action not in self.VALID_ACTIONS:
+            return False
+
+        if not self.check_resource_state_accessMB(
+            resource,
+            action=action,
+        ):
             return False
 
         if course is not None:
@@ -188,6 +223,7 @@ class AttributeAccessServiceMB:
                 return False
 
             if user_role == "student":
+
                 if not self.check_enrollment_status_accessMB(
                     enrollment
                 ):
@@ -196,10 +232,20 @@ class AttributeAccessServiceMB:
         if assignment is not None:
 
             if user_role == "instructor":
+
                 if user_is_course_instructor is not True:
                     return False
 
-            if user_role == "student":
+            if (
+                user_role == "student"
+                and action in (
+                    "create",
+                    "submit",
+                    "update",
+                    "delete",
+                )
+            ):
+
                 if not self.check_assignment_deadline_accessMB(
                     assignment=assignment,
                     current_time=current_time,
@@ -209,7 +255,8 @@ class AttributeAccessServiceMB:
         if submission is not None:
 
             if not self.check_resource_state_accessMB(
-                submission
+                submission,
+                action=action,
             ):
                 return False
 
