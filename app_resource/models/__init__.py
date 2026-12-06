@@ -17,7 +17,7 @@ from app_resource.models.role_hierarchy import RoleHierarchyModelMB
 from app_resource.models.user_permission import UserPermissionModelMB
 from app_resource.models.user_permission_denial import UserPermissionDenialModelMB
 from app_resource.models.audit_log import AuditLogModelMB
-
+from app_resource.models.course import CourseModelMB
 
 __all__ = [
     "UserModelMB",
@@ -39,4 +39,5 @@ __all__ = [
     "UserPermissionModelMB",
     "UserPermissionDenialModelMB",
     "AuditLogModelMB",
+    "CourseModelMB",
 ]

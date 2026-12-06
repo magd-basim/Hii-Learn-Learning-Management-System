@@ -70,6 +70,10 @@ DEFAULT_PERMISSIONS = [
     ("course.update", "course", "update"),
     ("course.delete", "course", "delete"),
     ("course.publish", "course", "publish"),
+    
+    #courses
+    ("course.archive", "course", "archive"),
+    ("course.assign_instructor", "course", "assign_instructor"),
 
     # Lesson permissions.
     ("lesson.create", "lesson", "create"),
@@ -107,7 +111,8 @@ DEFAULT_PERMISSIONS = [
     ("file.upload", "file", "upload"),
     ("file.read", "file", "read"),
     ("file.delete", "file", "delete"),
-]
+    
+    ]
 
 
 ROLE_PERMISSION_CODES = {
