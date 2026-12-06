@@ -1,0 +1,193 @@
+from datetime import datetime, timezone
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app_resource.core.exceptions import (
+    UserAlreadyExistsErrorMB,
+    UserNotFoundErrorMB,
+)
+from app_resource.models.user import UserModelMB
+from app_resource.repositories.permission_repository import (
+    PermissionRepositoryMB,
+)
+from app_resource.repositories.user_permission_repository import (
+    UserPermissionRepositoryMB,
+)
+
+
+class UserPermissionServiceMB:
+
+    VALID_SCOPE_TYPES = ("system", "course")
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.user_permission_repository = UserPermissionRepositoryMB(db)
+        self.permission_repository = PermissionRepositoryMB(db)
+
+    def grant_permission_to_userMB(
+        self,
+        user_id: int,
+        permission_id: int,
+        scope_type: str,
+        scope_id: int | None = None,
+        granted_by: int | None = None,
+        expires_at: datetime | None = None,
+        grant_reason: str | None = None,
+    ):
+
+        user = self.db.get(UserModelMB, user_id)
+
+        if not user:
+            raise UserNotFoundErrorMB("User not found")
+
+        if not user.is_active:
+            raise ValueError("Cannot grant permission to inactive user")
+
+        permission = self.permission_repository.get_permission_by_idMB(
+            permission_id
+        )
+
+        if not permission or not permission.is_active:
+            raise UserNotFoundErrorMB("Active permission not found")
+
+        if scope_type not in self.VALID_SCOPE_TYPES:
+            raise ValueError("Invalid permission scope")
+
+        if scope_type == "system" and scope_id is not None:
+            raise ValueError("System permission cannot have scope ID")
+
+        if scope_type == "course" and scope_id is None:
+            raise ValueError("Course permission requires scope ID")
+
+        if expires_at is not None:
+            if expires_at <= datetime.now(timezone.utc):
+                raise ValueError("Permission expiry must be in the future")
+
+        if granted_by is not None:
+            grantor = self.db.get(UserModelMB, granted_by)
+
+            if not grantor or not grantor.is_active:
+                raise UserNotFoundErrorMB("Granting user not found or inactive")
+
+        scope_key = (
+            "system"
+            if scope_type == "system"
+            else f"course:{scope_id}"
+        )
+
+        existing = self.user_permission_repository.get_user_permissionMB(
+            user_id,
+            permission_id,
+            scope_key,
+        )
+
+        try:
+            if existing:
+
+                if existing.is_active:
+                    raise UserAlreadyExistsErrorMB(
+                        "Permission is already granted in this scope"
+                    )
+
+                self.user_permission_repository.update_user_permissionMB(
+                    existing,
+                    {
+                        "scope_type": scope_type,
+                        "scope_id": scope_id,
+                        "granted_by": granted_by,
+                        "grant_reason": grant_reason,
+                        "expires_at": expires_at,
+                        "is_active": True,
+                        "created_at": datetime.now(timezone.utc),
+                    },
+                )
+
+                user_permission = existing
+
+            else:
+
+                user_permission = (
+                    self.user_permission_repository.create_user_permissionMB({
+                        "user_id": user_id,
+                        "permission_id": permission_id,
+                        "scope_type": scope_type,
+                        "scope_id": scope_id,
+                        "scope_key": scope_key,
+                        "granted_by": granted_by,
+                        "grant_reason": grant_reason,
+                        "expires_at": expires_at,
+                        "is_active": True,
+                    })
+                )
+
+            self.db.commit()
+            self.db.refresh(user_permission)
+
+            return user_permission
+
+        except IntegrityError:
+            self.db.rollback()
+            raise UserAlreadyExistsErrorMB(
+                "Permission is already granted in this scope"
+            )
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def revoke_user_permissionMB(
+        self,
+        user_id: int,
+        permission_id: int,
+        scope_type: str,
+        scope_id: int | None = None,
+    ):
+
+        scope_key = (
+            "system"
+            if scope_type == "system"
+            else f"course:{scope_id}"
+        )
+
+        user_permission = (
+            self.user_permission_repository.get_user_permissionMB(
+                user_id,
+                permission_id,
+                scope_key,
+            )
+        )
+
+        if not user_permission or not user_permission.is_active:
+            raise UserNotFoundErrorMB(
+                "Active direct permission not found"
+            )
+
+        try:
+            self.user_permission_repository.remove_user_permissionMB(
+                user_permission
+            )
+
+            self.db.commit()
+
+            return True
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def get_user_direct_permissionsMB(
+        self,
+        user_id: int,
+        active_only: bool = True,
+    ):
+
+        user = self.db.get(UserModelMB, user_id)
+
+        if not user:
+            raise UserNotFoundErrorMB("User not found")
+
+        return self.user_permission_repository.get_user_permissionsMB(
+            user_id,
+            active_only=active_only,
+        )

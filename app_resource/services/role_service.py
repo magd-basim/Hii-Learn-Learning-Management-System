@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -32,14 +34,10 @@ class RoleServiceMB:
             raise ValueError("Invalid role scope type")
 
         if self.role_repository.get_role_by_codeMB(role_data.code):
-            raise UserAlreadyExistsErrorMB(
-                "Role code already exists"
-            )
+            raise UserAlreadyExistsErrorMB("Role code already exists")
 
         if self.role_repository.get_role_by_nameMB(role_data.name):
-            raise UserAlreadyExistsErrorMB(
-                "Role name already exists"
-            )
+            raise UserAlreadyExistsErrorMB("Role name already exists")
 
         try:
             role = self.role_repository.create_roleMB({
@@ -55,9 +53,7 @@ class RoleServiceMB:
 
         except IntegrityError:
             self.db.rollback()
-            raise UserAlreadyExistsErrorMB(
-                "Role already exists"
-            )
+            raise UserAlreadyExistsErrorMB("Role already exists")
 
         except Exception:
             self.db.rollback()
@@ -98,9 +94,7 @@ class RoleServiceMB:
         role = self.get_roleMB(role_id)
 
         if role.is_system and update_data.name is not None:
-            raise ValueError(
-                "System role names cannot be changed"
-            )
+            raise ValueError("System role names cannot be changed")
 
         data = update_data.model_dump(
             exclude_unset=True,
@@ -111,22 +105,15 @@ class RoleServiceMB:
             return role
 
         if "name" in data:
-            existing_role = (
-                self.role_repository.get_role_by_nameMB(
-                    data["name"]
-                )
+            existing_role = self.role_repository.get_role_by_nameMB(
+                data["name"]
             )
 
             if existing_role and existing_role.id != role_id:
-                raise UserAlreadyExistsErrorMB(
-                    "Role name already exists"
-                )
+                raise UserAlreadyExistsErrorMB("Role name already exists")
 
         try:
-            role = self.role_repository.update_roleMB(
-                role,
-                data,
-            )
+            role = self.role_repository.update_roleMB(role, data)
 
             self.db.commit()
             self.db.refresh(role)
@@ -135,9 +122,7 @@ class RoleServiceMB:
 
         except IntegrityError:
             self.db.rollback()
-            raise UserAlreadyExistsErrorMB(
-                "Role already exists"
-            )
+            raise UserAlreadyExistsErrorMB("Role already exists")
 
         except Exception:
             self.db.rollback()
@@ -148,13 +133,10 @@ class RoleServiceMB:
         role = self.get_roleMB(role_id)
 
         if role.is_system:
-            raise ValueError(
-                "System roles cannot be deleted"
-            )
+            raise ValueError("System roles cannot be deleted")
 
         try:
             self.role_repository.delete_roleMB(role)
-
             self.db.commit()
 
             return True
@@ -177,9 +159,7 @@ class RoleServiceMB:
             raise UserNotFoundErrorMB("User not found")
 
         if not user.is_active:
-            raise ValueError(
-                "Cannot assign a role to an inactive user"
-            )
+            raise ValueError("Cannot assign a role to an inactive user")
 
         if assigned_by_user_id is not None:
             assigning_user = self.user_repository.get_user_by_idMB(
@@ -187,23 +167,15 @@ class RoleServiceMB:
             )
 
             if not assigning_user:
-                raise UserNotFoundErrorMB(
-                    "Assigning user not found"
-                )
+                raise UserNotFoundErrorMB("Assigning user not found")
 
-        role = self.get_roleMB(
-            assignment_data.role_id
-        )
+        role = self.get_roleMB(assignment_data.role_id)
 
         if not role.is_active:
-            raise ValueError(
-                "Cannot assign an inactive role"
-            )
+            raise ValueError("Cannot assign an inactive role")
 
         if role.scope_type != assignment_data.scope_type:
-            raise ValueError(
-                "Role scope does not match assignment scope"
-            )
+            raise ValueError("Role scope does not match assignment scope")
 
         if assignment_data.scope_type == "system":
 
@@ -226,8 +198,7 @@ class RoleServiceMB:
         if (
             assignment_data.starts_at
             and assignment_data.expires_at
-            and assignment_data.expires_at
-            <= assignment_data.starts_at
+            and assignment_data.expires_at <= assignment_data.starts_at
         ):
             raise ValueError(
                 "Role assignment expiry must be after its start time"
@@ -247,19 +218,17 @@ class RoleServiceMB:
             )
 
         try:
-            assignment = (
-                self.role_repository.create_user_role_assignmentMB({
-                    "user_id": assignment_data.user_id,
-                    "role_id": assignment_data.role_id,
-                    "scope_type": assignment_data.scope_type,
-                    "scope_id": assignment_data.scope_id,
-                    "scope_key": scope_key,
-                    "assigned_by_user_id": assigned_by_user_id,
-                    "starts_at": assignment_data.starts_at,
-                    "expires_at": assignment_data.expires_at,
-                    "is_active": True,
-                })
-            )
+            assignment = self.role_repository.create_user_role_assignmentMB({
+                "user_id": assignment_data.user_id,
+                "role_id": assignment_data.role_id,
+                "scope_type": assignment_data.scope_type,
+                "scope_id": assignment_data.scope_id,
+                "scope_key": scope_key,
+                "assigned_by_user_id": assigned_by_user_id,
+                "starts_at": assignment_data.starts_at,
+                "expires_at": assignment_data.expires_at,
+                "is_active": True,
+            })
 
             self.db.commit()
             self.db.refresh(assignment)
@@ -275,6 +244,47 @@ class RoleServiceMB:
         except Exception:
             self.db.rollback()
             raise
+
+    def assign_temporary_roleMB(
+        self,
+        user_id: int,
+        role_id: int,
+        scope_type: str,
+        expires_at: datetime,
+        scope_id: int | None = None,
+        assigned_by_user_id: int | None = None,
+        starts_at: datetime | None = None,
+    ):
+
+        if expires_at is None:
+            raise ValueError("Temporary role requires an expiry date")
+
+        current_time = datetime.now(timezone.utc)
+
+        if expires_at <= current_time:
+            raise ValueError("Temporary role expiry must be in the future")
+
+        if starts_at is None:
+            starts_at = current_time
+
+        if expires_at <= starts_at:
+            raise ValueError(
+                "Role expiry must be later than its start time"
+            )
+
+        assignment_data = UserRoleAssignmentCreateSchemaMB(
+            user_id=user_id,
+            role_id=role_id,
+            scope_type=scope_type,
+            scope_id=scope_id,
+            starts_at=starts_at,
+            expires_at=expires_at,
+        )
+
+        return self.assign_role_to_userMB(
+            assignment_data=assignment_data,
+            assigned_by_user_id=assigned_by_user_id,
+        )
 
     def get_user_rolesMB(
         self,
@@ -296,9 +306,7 @@ class RoleServiceMB:
             raise ValueError("Invalid role scope type")
 
         if scope_type == "course" and scope_id is None:
-            raise ValueError(
-                "Course scope requires a course ID"
-            )
+            raise ValueError("Course scope requires a course ID")
 
         return self.role_repository.get_user_role_assignmentsMB(
             user_id=user_id,

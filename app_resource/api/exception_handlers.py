@@ -1,4 +1,3 @@
-
 import logging
 
 from fastapi import Request
@@ -40,14 +39,26 @@ from app_resource.core.exceptions import (
     InvalidCurrentPasswordErrorMB,
     EmailSendingErrorMB,
     PasswordPolicyErrorMB,
+    PermissionDeniedErrorMB,
+    RoleNotFoundErrorMB,
+    PermissionNotFoundErrorMB,
+    InvalidRoleAssignmentErrorMB,
+    ExpiredRoleAssignmentErrorMB,
+    InactiveRoleErrorMB,
+    InvalidScopeErrorMB,
+    ResourceOwnershipErrorMB,
+    ResourceAccessDeniedErrorMB,
+    RoleHierarchyErrorMB,
+    PermissionDenialErrorMB,
 )
+
 
 logger = logging.getLogger(__name__)
 
 
 async def business_error_handler(
     request: Request,
-    exc: BusinessErrorMB
+    exc: BusinessErrorMB,
 ):
 
     if isinstance(
@@ -57,7 +68,7 @@ async def business_error_handler(
             OTPInvalidErrorMB,
             OTPExpiredErrorMB,
             RecoveryCodeInvalidErrorMB,
-        )
+        ),
     ):
 
         logger.warning(
@@ -69,7 +80,9 @@ async def business_error_handler(
             status_code=401,
             content={
                 "error": "TwoFactorAuthenticationError",
-                "message": "The verification information is invalid or expired",
+                "message": (
+                    "The verification information is invalid or expired"
+                ),
             },
         )
 
@@ -88,7 +101,7 @@ async def business_error_handler(
             InvalidCurrentPasswordErrorMB,
             ExternalAuthStateErrorMB,
             ExternalAuthTokenErrorMB,
-        )
+        ),
     ):
 
         logger.warning(
@@ -100,8 +113,8 @@ async def business_error_handler(
             status_code=401,
             content={
                 "error": "AuthenticationError",
-                "message": "Invalid email or password",
-            }
+                "message": "Invalid authentication information",
+            },
         )
 
     if isinstance(exc, ExternalAuthConfigurationErrorMB):
@@ -124,7 +137,15 @@ async def business_error_handler(
             },
         )
 
-    if isinstance(exc, ExternalAccountNotFoundErrorMB):
+    if isinstance(
+        exc,
+        (
+            ExternalAccountNotFoundErrorMB,
+            RoleNotFoundErrorMB,
+            PermissionNotFoundErrorMB,
+            UserNotFoundErrorMB,
+        ),
+    ):
 
         return JSONResponse(
             status_code=404,
@@ -134,7 +155,16 @@ async def business_error_handler(
             },
         )
 
-    if isinstance(exc, ExternalAccountUnlinkErrorMB):
+    if isinstance(
+        exc,
+        (
+            ExternalAccountUnlinkErrorMB,
+            RoleHierarchyErrorMB,
+            PermissionDenialErrorMB,
+            UserAlreadyExistsErrorMB,
+            EmailAlreadyVerifiedErrorMB,
+        ),
+    ):
 
         return JSONResponse(
             status_code=409,
@@ -147,9 +177,45 @@ async def business_error_handler(
     if isinstance(
         exc,
         (
+            PermissionDeniedErrorMB,
+            ExpiredRoleAssignmentErrorMB,
+            InactiveRoleErrorMB,
+            ResourceOwnershipErrorMB,
+            ResourceAccessDeniedErrorMB,
+        ),
+    ):
+
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    if isinstance(
+        exc,
+        (
+            InvalidRoleAssignmentErrorMB,
+            InvalidScopeErrorMB,
+            TwoFactorMethodErrorMB,
+        ),
+    ):
+
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    if isinstance(
+        exc,
+        (
             OTPAttemptsExceededErrorMB,
             OTPResendWaitErrorMB,
-        )
+        ),
     ):
 
         return JSONResponse(
@@ -160,7 +226,10 @@ async def business_error_handler(
             },
         )
 
-    if isinstance(exc, TwoFactorConfigurationErrorMB):
+    if isinstance(TwoFactorConfigurationErrorMB, type) and isinstance(
+        exc,
+        TwoFactorConfigurationErrorMB,
+    ):
 
         return JSONResponse(
             status_code=503,
@@ -170,43 +239,48 @@ async def business_error_handler(
             },
         )
 
-    status_code = 400
-
-    if isinstance(exc, UserAlreadyExistsErrorMB):
-        status_code = 409
-
-    elif isinstance(exc, UserNotFoundErrorMB):
-        status_code = 404
-
-    elif isinstance(
+    if isinstance(
         exc,
         (
             InvalidTokenErrorMB,
             ExpiredTokenErrorMB,
             RevokedTokenErrorMB,
-        )
+        ),
     ):
-        status_code = 401
 
-    elif isinstance(exc, EmailAlreadyVerifiedErrorMB):
-        status_code = 409
+        return JSONResponse(
+            status_code=401,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
 
-    elif isinstance(exc, PasswordPolicyErrorMB):
+    if isinstance(exc, PasswordPolicyErrorMB):
         status_code = 422
 
     elif isinstance(exc, EmailSendingErrorMB):
         status_code = 503
 
+    elif isinstance(exc, TwoFactorAlreadyEnabledErrorMB):
+        status_code = 409
+
+    elif isinstance(exc, TwoFactorNotEnabledErrorMB):
+        status_code = 409
+
+    else:
+        status_code = 400
+
     if status_code >= 500:
         logger.error(
             "Business error: %s",
-            str(exc),
+            type(exc).__name__,
             exc_info=True,
         )
     else:
         logger.warning(
             "Business error: %s",
-            str(exc),
+            type(exc).__name__,
         )
 
     return JSONResponse(

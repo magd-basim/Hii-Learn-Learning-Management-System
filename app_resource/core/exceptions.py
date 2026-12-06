@@ -1,4 +1,3 @@
-
 class BusinessErrorMB(Exception):
     pass
 
@@ -33,6 +32,7 @@ class ExpiredTokenErrorMB(BusinessErrorMB):
 
 class RevokedTokenErrorMB(BusinessErrorMB):
     pass
+
 
 class EmailAlreadyVerifiedErrorMB(BusinessErrorMB):
     pass
@@ -73,6 +73,7 @@ class EmailSendingErrorMB(BusinessErrorMB):
 class PasswordPolicyErrorMB(BusinessErrorMB):
     pass
 
+
 class ExternalAuthConfigurationErrorMB(BusinessErrorMB):
     pass
 
@@ -95,6 +96,7 @@ class ExternalAccountNotFoundErrorMB(BusinessErrorMB):
 
 class ExternalAccountUnlinkErrorMB(BusinessErrorMB):
     pass
+
 
 class TwoFactorAlreadyEnabledErrorMB(BusinessErrorMB):
     pass
@@ -131,7 +133,50 @@ class TwoFactorConfigurationErrorMB(BusinessErrorMB):
 class RecoveryCodeInvalidErrorMB(BusinessErrorMB):
     pass
 
+
 class LoginChallengeInvalidErrorMB(BusinessErrorMB):
     pass
 
 
+class PermissionDeniedErrorMB(BusinessErrorMB):
+    pass
+
+
+class RoleNotFoundErrorMB(BusinessErrorMB):
+    pass
+
+
+class PermissionNotFoundErrorMB(BusinessErrorMB):
+    pass
+
+
+class InvalidRoleAssignmentErrorMB(BusinessErrorMB):
+    pass
+
+
+class ExpiredRoleAssignmentErrorMB(BusinessErrorMB):
+    pass
+
+
+class InactiveRoleErrorMB(BusinessErrorMB):
+    pass
+
+
+class InvalidScopeErrorMB(BusinessErrorMB):
+    pass
+
+
+class ResourceOwnershipErrorMB(BusinessErrorMB):
+    pass
+
+
+class ResourceAccessDeniedErrorMB(BusinessErrorMB):
+    pass
+
+
+class RoleHierarchyErrorMB(BusinessErrorMB):
+    pass
+
+
+class PermissionDenialErrorMB(BusinessErrorMB):
+    pass

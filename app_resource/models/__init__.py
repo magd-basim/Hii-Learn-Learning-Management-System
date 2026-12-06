@@ -13,6 +13,11 @@ from app_resource.models.role import RoleModelMB
 from app_resource.models.permission import PermissionModelMB
 from app_resource.models.role_permission import RolePermissionModelMB
 from app_resource.models.user_role import UserRoleModelMB
+from app_resource.models.role_hierarchy import RoleHierarchyModelMB
+from app_resource.models.user_permission import UserPermissionModelMB
+from app_resource.models.user_permission_denial import UserPermissionDenialModelMB
+from app_resource.models.audit_log import AuditLogModelMB
+
 
 __all__ = [
     "UserModelMB",
@@ -30,4 +35,8 @@ __all__ = [
     "PermissionModelMB",
     "RolePermissionModelMB",
     "UserRoleModelMB",
+    "RoleHierarchyModelMB",
+    "UserPermissionModelMB",
+    "UserPermissionDenialModelMB",
+    "AuditLogModelMB",
 ]

@@ -1,106 +1,51 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from typing import Annotated
+from app_resource.core.config import settings
+from app_resource.core.logging import setup_loggingMB
+from app_resource.core.audit_middleware import AuditMiddlewareMB
+from app_resource.api.router import api_router
+from app_resource.api.exception_handlers import business_error_handler
+from app_resource.core.exceptions import BusinessErrorMB
 
-from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import (
-    HTTPBearer,
-    HTTPAuthorizationCredentials,
+
+setup_loggingMB(settings.DEBUG)
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="Learning Management System API",
+    version="1.0.0",
 )
-from sqlalchemy.orm import Session
 
-from app_resource.database.database import get_db_sessionMB
-from app_resource.models.user import UserModelMB
-from app_resource.services.auth_service import AuthServiceMB
-from app_resource.services.authorization_service import (
-    AuthorizationServiceMB,
+
+app.add_exception_handler(
+    BusinessErrorMB,
+    business_error_handler,
 )
 
 
-bearer_scheme = HTTPBearer()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_URL],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
-def get_current_authenticated_userMB(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db_sessionMB),
-) -> UserModelMB:
-
-    auth_service = AuthServiceMB(db)
-
-    return auth_service.validate_user_accessMB(
-        credentials.credentials
-    )
+app.add_middleware(AuditMiddlewareMB)
 
 
-def require_permissionMB(
-    permission_code: str,
-    scope_type: str = "system",
-    scope_id_param: str | None = None,
-):
-
-    if scope_type not in ("system", "course"):
-        raise ValueError("Invalid authorization scope type")
-
-    if not permission_code:
-        raise ValueError("Permission code is required")
-
-    def permission_dependencyMB(
-        request: Request,
-        current_user: UserModelMB = Depends(
-            get_current_authenticated_userMB
-        ),
-        db: Session = Depends(get_db_sessionMB),
-    ):
-
-        scope_id = None
-
-        if scope_id_param:
-
-            raw_scope_id = request.path_params.get(
-                scope_id_param
-            )
-
-            if raw_scope_id is None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Authorization scope ID is missing",
-                )
-
-            try:
-                scope_id = int(raw_scope_id)
-
-            except (ValueError, TypeError):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Invalid authorization scope ID",
-                )
-
-        if scope_type == "course" and scope_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Course scope is required",
-            )
-
-        authorization_service = AuthorizationServiceMB(db)
-
-        allowed = authorization_service.has_permissionMB(
-            user_id=current_user.id,
-            permission_code=permission_code,
-            scope_type=scope_type,
-            scope_id=scope_id,
-        )
-
-        if not allowed:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to perform this action",
-            )
-
-        return current_user
-
-    return permission_dependencyMB
+app.include_router(
+    api_router,
+    prefix="/api/v1",
+)
 
 
-DBSessionMB = Annotated[
-    Session,
-    Depends(get_db_sessionMB),
-]
+@app.get("/")
+def root():
+
+    return {
+        "message": "Welcome to Hii Learn API"
+    }
