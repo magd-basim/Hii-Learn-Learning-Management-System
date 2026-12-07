@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import type {
   CourseSectionMB,
   LessonMB,
@@ -8,6 +10,7 @@ import {
   getSectionLessonsMB,
 } from "../api/courseApi";
 import { handleApiErrorMB } from "../../../lib/axios";
+import { useAuthMB } from "../../auth/context/AuthContext";
 
 type CourseCurriculumPropsMB = {
   courseId: number;
@@ -21,6 +24,8 @@ type SectionWithLessonsMB = {
 export default function CourseCurriculumMB({
   courseId,
 }: CourseCurriculumPropsMB) {
+  const { isAuthenticated } = useAuthMB();
+
   const [sections, setSections] = useState<
     SectionWithLessonsMB[]
   >([]);
@@ -31,18 +36,19 @@ export default function CourseCurriculumMB({
     let isMountedMB = true;
 
     async function loadCurriculumMB() {
+      if (!isAuthenticated) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
         const sectionItems = await getCourseSectionsMB(courseId);
 
         const sectionResults = await Promise.all(
-          sectionItems.map(async (section) => {
-            const lessons = await getSectionLessonsMB(section.id);
-
-            return {
-              section,
-              lessons,
-            };
-          }),
+          sectionItems.map(async (section) => ({
+            section,
+            lessons: await getSectionLessonsMB(section.id),
+          })),
         );
 
         if (isMountedMB) {
@@ -64,7 +70,21 @@ export default function CourseCurriculumMB({
     return () => {
       isMountedMB = false;
     };
-  }, [courseId]);
+  }, [courseId, isAuthenticated]);
+
+  if (!isAuthenticated) {
+    return (
+      <section className="course-curriculum">
+        <h2>Course curriculum</h2>
+        <p>
+          <Link to="/login">
+            Sign in
+          </Link>
+          {" "}to view the available sections and lessons.
+        </p>
+      </section>
+    );
+  }
 
   if (isLoading) return <p>Loading curriculum...</p>;
   if (error) return <p className="form-error">{error}</p>;
@@ -89,9 +109,7 @@ export default function CourseCurriculumMB({
                   {lesson.is_preview && (
                     <span className="preview-label">Preview</span>
                   )}
-                  <span>
-                    {lesson.duration_minutes} min
-                  </span>
+                  <span>{lesson.duration_minutes} min</span>
                 </li>
               ))}
             </ul>

@@ -31,6 +31,15 @@ export default function AdminLayoutMB() {
           path: "/admin/courses",
           permission: "course.read",
         },
+        {
+          label: "Enrollments",
+          path: "/admin/enrollments",
+        },
+        {
+          label: "Audit Logs",
+          path: "/admin/audit-logs",
+          permission: "audit_logs.read",
+        },
       ]}
     />
   );

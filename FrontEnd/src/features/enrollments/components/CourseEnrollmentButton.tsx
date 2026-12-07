@@ -1,5 +1,9 @@
+
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { useAuthMB } from "../../auth/context/AuthContext";
 import {
   enrollInCourseMB,
@@ -16,6 +20,7 @@ export default function CourseEnrollmentButtonMB({
 }: CourseEnrollmentButtonPropsMB) {
   const { isAuthenticated } = useAuthMB();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -26,7 +31,7 @@ export default function CourseEnrollmentButtonMB({
   async function handleEnrollMB() {
     if (!isAuthenticated) {
       navigate("/login", {
-        state: { from: { pathname: `/courses/${courseId}` } },
+        state: { from: location },
       });
       return;
     }

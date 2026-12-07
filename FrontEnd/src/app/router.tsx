@@ -1,6 +1,6 @@
-
 import {
   createBrowserRouter,
+  type ReactNode,
 } from "react-router-dom";
 
 import PublicLayoutMB from "../components/layout/PublicLayout";
@@ -33,7 +33,15 @@ import CourseCatalogPageMB from "../features/courses/pages/CourseCatalogPage";
 import CourseDetailsPageMB from "../features/courses/pages/CourseDetailsPage";
 import MyCoursesPageMB from "../features/courses/pages/MyCoursesPage";
 
-function protectedPageMB(element: React.ReactNode) {
+import AdminDashboardPageMB from "../features/admin/pages/AdminDashboardPage";
+import ManageUsersPageMB from "../features/admin/pages/ManageUsersPage";
+import ManageRolesPageMB from "../features/admin/pages/ManageRolesPage";
+import ManagePermissionsPageMB from "../features/admin/pages/ManagePermissionsPage";
+import ManageCoursesPageMB from "../features/admin/pages/ManageCoursesPage";
+import ManageEnrollmentsPageMB from "../features/admin/pages/ManageEnrollmentsPage";
+import SystemAuditLogsPageMB from "../features/admin/pages/SystemAuditLogsPage";
+
+function protectedPageMB(element: ReactNode) {
   return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
 
@@ -53,14 +61,8 @@ export const routerMB = createBrowserRouter([
         path: "/courses/:slug",
         element: <CourseDetailsPageMB />,
       },
-      {
-        path: "/login",
-        element: <LoginPageMB />,
-      },
-      {
-        path: "/register",
-        element: <RegisterPageMB />,
-      },
+      { path: "/login", element: <LoginPageMB /> },
+      { path: "/register", element: <RegisterPageMB /> },
       {
         path: "/forgot-password",
         element: <ForgotPasswordPageMB />,
@@ -119,6 +121,7 @@ export const routerMB = createBrowserRouter([
           "user.read",
           "role.read",
           "permission.read",
+          "audit_logs.read",
         ]}
       >
         <AdminLayoutMB />
@@ -127,23 +130,51 @@ export const routerMB = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <FeaturePlaceholderPageMB title="Administrator Dashboard" />,
+        element: <AdminDashboardPageMB />,
       },
       {
         path: "users",
-        element: <FeaturePlaceholderPageMB title="Manage Users" />,
+        element: (
+          <PermissionGuardMB permission="user.read">
+            <ManageUsersPageMB />
+          </PermissionGuardMB>
+        ),
       },
       {
         path: "roles",
-        element: <FeaturePlaceholderPageMB title="Manage Roles" />,
+        element: (
+          <PermissionGuardMB permission="role.read">
+            <ManageRolesPageMB />
+          </PermissionGuardMB>
+        ),
       },
       {
         path: "permissions",
-        element: <FeaturePlaceholderPageMB title="Manage Permissions" />,
+        element: (
+          <PermissionGuardMB permission="permission.read">
+            <ManagePermissionsPageMB />
+          </PermissionGuardMB>
+        ),
       },
       {
         path: "courses",
-        element: <FeaturePlaceholderPageMB title="Manage Courses" />,
+        element: (
+          <PermissionGuardMB permission="course.read">
+            <ManageCoursesPageMB />
+          </PermissionGuardMB>
+        ),
+      },
+      {
+        path: "enrollments",
+        element: <ManageEnrollmentsPageMB />,
+      },
+      {
+        path: "audit-logs",
+        element: (
+          <PermissionGuardMB permission="audit_logs.read">
+            <SystemAuditLogsPageMB />
+          </PermissionGuardMB>
+        ),
       },
     ],
   },

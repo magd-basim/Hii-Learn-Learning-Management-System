@@ -1,0 +1,381 @@
+import apiClientMB from "../../../lib/axios";
+import type {
+  CourseMB,
+  CourseSectionMB,
+  LessonMB,
+  CourseListResponseMB,
+} from "../../courses/types/courseTypes";
+
+import type {
+  CourseCreateRequestMB,
+  CourseUpdateRequestMB,
+  SectionCreateRequestMB,
+  LessonCreateRequestMB,
+  AssignmentMB,
+  AssignmentCreateRequestMB,
+  SubmissionMB,
+  GradeMB,
+} from "../types/instructorTypes";
+
+type PaginatedResponseMB<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+};
+
+export async function getInstructorCoursesMB() {
+  const response = await apiClientMB.get<CourseListResponseMB>(
+    "/courses/mine",
+  );
+
+  return response.data;
+}
+
+export async function createInstructorCourseMB(
+  data: CourseCreateRequestMB,
+) {
+  const response = await apiClientMB.post<CourseMB>(
+    "/courses",
+    data,
+  );
+
+  return response.data;
+}
+
+export async function getInstructorCourseMB(courseId: number) {
+  const response = await apiClientMB.get<CourseMB>(
+    `/courses/${courseId}`,
+  );
+
+  return response.data;
+}
+
+export async function updateInstructorCourseMB(
+  courseId: number,
+  data: CourseUpdateRequestMB,
+) {
+  const response = await apiClientMB.put<CourseMB>(
+    `/courses/${courseId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function updateInstructorCourseStatusMB(
+  courseId: number,
+  status: "draft" | "published" | "archived",
+) {
+  const response = await apiClientMB.patch<CourseMB>(
+    `/courses/${courseId}/status`,
+    { status },
+  );
+
+  return response.data;
+}
+
+export async function publishInstructorCourseMB(courseId: number) {
+  const response = await apiClientMB.post(
+    `/courses/${courseId}/publish`,
+  );
+
+  return response.data;
+}
+
+export async function unpublishInstructorCourseMB(courseId: number) {
+  const response = await apiClientMB.post(
+    `/courses/${courseId}/unpublish`,
+  );
+
+  return response.data;
+}
+
+export async function archiveInstructorCourseMB(courseId: number) {
+  const response = await apiClientMB.post<CourseMB>(
+    `/courses/${courseId}/archive`,
+  );
+
+  return response.data;
+}
+
+export async function assignCourseInstructorMB(
+  courseId: number,
+  userId: number,
+  roleCode: "instructor" | "assistant_instructor" = "instructor",
+) {
+  const response = await apiClientMB.post(
+    `/courses/${courseId}/instructors`,
+    {
+      user_id: userId,
+      role_code: roleCode,
+    },
+  );
+
+  return response.data;
+}
+
+export async function getCourseInstructorsMB(courseId: number) {
+  const response = await apiClientMB.get(
+    `/courses/${courseId}/instructors`,
+  );
+
+  return response.data;
+}
+
+export async function createCourseSectionMB(
+  courseId: number,
+  data: SectionCreateRequestMB,
+) {
+  const response = await apiClientMB.post<CourseSectionMB>(
+    `/courses/${courseId}/sections`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function updateCourseSectionMB(
+  sectionId: number,
+  data: Partial<SectionCreateRequestMB> & {
+    is_published?: boolean;
+  },
+) {
+  const response = await apiClientMB.put<CourseSectionMB>(
+    `/sections/${sectionId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function deleteCourseSectionMB(sectionId: number) {
+  const response = await apiClientMB.delete(
+    `/sections/${sectionId}`,
+  );
+
+  return response.data;
+}
+
+export async function reorderCourseSectionsMB(
+  courseId: number,
+  itemIds: number[],
+) {
+  const response = await apiClientMB.patch(
+    `/courses/${courseId}/sections/reorder`,
+    { item_ids: itemIds },
+  );
+
+  return response.data;
+}
+
+export async function createLessonMB(
+  sectionId: number,
+  data: LessonCreateRequestMB,
+) {
+  const response = await apiClientMB.post<LessonMB>(
+    `/sections/${sectionId}/lessons`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function updateLessonMB(
+  lessonId: number,
+  data: Partial<LessonCreateRequestMB>,
+) {
+  const response = await apiClientMB.put<LessonMB>(
+    `/lessons/${lessonId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function deleteLessonMB(lessonId: number) {
+  const response = await apiClientMB.delete(
+    `/lessons/${lessonId}`,
+  );
+
+  return response.data;
+}
+
+export async function publishLessonMB(lessonId: number) {
+  const response = await apiClientMB.post<LessonMB>(
+    `/lessons/${lessonId}/publish`,
+  );
+
+  return response.data;
+}
+
+export async function unpublishLessonMB(lessonId: number) {
+  const response = await apiClientMB.post<LessonMB>(
+    `/lessons/${lessonId}/unpublish`,
+  );
+
+  return response.data;
+}
+
+export async function reorderLessonsMB(
+  sectionId: number,
+  itemIds: number[],
+) {
+  const response = await apiClientMB.patch(
+    `/sections/${sectionId}/lessons/reorder`,
+    { item_ids: itemIds },
+  );
+
+  return response.data;
+}
+
+export async function createAssignmentMB(
+  courseId: number,
+  data: AssignmentCreateRequestMB,
+) {
+  const response = await apiClientMB.post<AssignmentMB>(
+    `/courses/${courseId}/assignments`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function getCourseAssignmentsMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get<
+    PaginatedResponseMB<AssignmentMB>
+  >(`/courses/${courseId}/assignments`, {
+    params: {
+      page,
+      page_size: pageSize,
+    },
+  });
+
+  return response.data;
+}
+
+export async function updateAssignmentMB(
+  assignmentId: number,
+  data: Partial<AssignmentCreateRequestMB>,
+) {
+  const response = await apiClientMB.put<AssignmentMB>(
+    `/assignments/${assignmentId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function publishAssignmentMB(assignmentId: number) {
+  const response = await apiClientMB.post<AssignmentMB>(
+    `/assignments/${assignmentId}/publish`,
+  );
+
+  return response.data;
+}
+
+export async function closeAssignmentMB(assignmentId: number) {
+  const response = await apiClientMB.post<AssignmentMB>(
+    `/assignments/${assignmentId}/close`,
+  );
+
+  return response.data;
+}
+
+export async function getAssignmentSubmissionsMB(
+  assignmentId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get<
+    PaginatedResponseMB<SubmissionMB>
+  >(`/assignments/${assignmentId}/submissions`, {
+    params: {
+      page,
+      page_size: pageSize,
+    },
+  });
+
+  return response.data;
+}
+
+export async function getSubmissionDetailsMB(submissionId: number) {
+  const response = await apiClientMB.get<SubmissionMB>(
+    `/submissions/${submissionId}`,
+  );
+
+  return response.data;
+}
+
+export async function gradeSubmissionMB(
+  submissionId: number,
+  score: number,
+  feedback: string,
+) {
+  const response = await apiClientMB.post<GradeMB>(
+    `/submissions/${submissionId}/grade`,
+    {
+      score,
+      feedback: feedback || null,
+    },
+  );
+
+  return response.data;
+}
+
+export async function updateSubmissionGradeMB(
+  gradeId: number,
+  score: number,
+  feedback: string,
+) {
+  const response = await apiClientMB.put<GradeMB>(
+    `/grades/${gradeId}`,
+    {
+      score,
+      feedback: feedback || null,
+    },
+  );
+
+  return response.data;
+}
+
+export async function getCourseGradingOverviewMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get(
+    `/courses/${courseId}/grading-overview`,
+    {
+      params: {
+        page,
+        page_size: pageSize,
+      },
+    },
+  );
+
+  return response.data;
+}
+
+export async function getCourseStudentProgressMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get(
+    `/courses/${courseId}/students/progress`,
+    {
+      params: {
+        page,
+        page_size: pageSize,
+      },
+    },
+  );
+
+  return response.data;
+}
