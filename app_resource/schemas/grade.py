@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 
@@ -9,7 +8,6 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-
 
 class GradeCreateSchemaMB(BaseModel):
 
@@ -37,7 +35,6 @@ class GradeCreateSchemaMB(BaseModel):
         normalized_value = value.strip()
 
         return normalized_value or None
-
 
 class GradeUpdateSchemaMB(BaseModel):
 
@@ -85,7 +82,6 @@ class GradeUpdateSchemaMB(BaseModel):
 
         return self
 
-
 class GradeResponseSchemaMB(BaseModel):
 
     model_config = ConfigDict(
@@ -100,7 +96,6 @@ class GradeResponseSchemaMB(BaseModel):
     graded_at: datetime
     created_at: datetime
     updated_at: datetime
-
 
 class StudentGradeSummarySchemaMB(BaseModel):
 

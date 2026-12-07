@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from math import ceil
 
@@ -25,7 +24,9 @@ from app_resource.schemas.enrollment import (
 from app_resource.services.authorization_service import (
     AuthorizationServiceMB,
 )
-
+from app_resource.services.notification_event_service import (
+    LMSNotificationEventServiceMB,
+)
 
 class EnrollmentServiceMB:
 
@@ -231,6 +232,9 @@ class EnrollmentServiceMB:
             "cancelled_at": None,
         }
 
+        notification_event_service = None
+        notification_events = []
+
         try:
 
             if existing_enrollment:
@@ -258,8 +262,31 @@ class EnrollmentServiceMB:
                     assigned_by_user_id=student.id,
                 )
 
+                notification_event_service = (
+                    LMSNotificationEventServiceMB(self.db)
+                )
+
+                notification_events.append(
+                    notification_event_service.create_user_eventMB(
+                        user_id=student.id,
+                        title="Enrollment confirmed",
+                        message=(
+                            f"You are now enrolled in the course: {course.title}"
+                        ),
+                        notification_type="enrollment_confirmation",
+                        related_resource_type="course",
+                        related_resource_id=course.id,
+                        event_key=f"enrollment:{enrollment.id}:active",
+                    )
+                )
+
             self.db.commit()
             self.db.refresh(enrollment)
+
+            if notification_event_service:
+                notification_event_service.send_created_notification_emailsMB(
+                    notification_events
+                )
 
             return enrollment
 

@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from decimal import Decimal
 from math import ceil
@@ -33,7 +32,9 @@ from app_resource.services.authorization_service import (
 from app_resource.services.enrollment_service import (
     EnrollmentServiceMB,
 )
-
+from app_resource.services.notification_event_service import (
+    LMSNotificationEventServiceMB,
+)
 
 class GradingServiceMB:
 
@@ -222,8 +223,51 @@ class GradingServiceMB:
                 new_status="graded",
             )
 
+            notification_event_service = (
+                LMSNotificationEventServiceMB(self.db)
+            )
+
+            notification_events = [
+                notification_event_service.create_user_eventMB(
+                    user_id=submission.student_id,
+                    title="Assignment graded",
+                    message=(
+                        f"Your submission for {assignment.title} has been graded."
+                    ),
+                    notification_type="assignment_graded",
+                    related_resource_type="grade",
+                    related_resource_id=grade.id,
+                    event_key=(
+                        f"grade:{grade.id}:graded:{graded_at.isoformat()}"
+                    ),
+                )
+            ]
+
+            if grade.feedback:
+
+                notification_events.append(
+                    notification_event_service.create_user_eventMB(
+                        user_id=submission.student_id,
+                        title="Instructor feedback available",
+                        message=(
+                            f"Your instructor has provided feedback for "
+                            f"the assignment: {assignment.title}"
+                        ),
+                        notification_type="instructor_feedback",
+                        related_resource_type="grade",
+                        related_resource_id=grade.id,
+                        event_key=(
+                            f"grade:{grade.id}:feedback:{graded_at.isoformat()}"
+                        ),
+                    )
+                )
+
             self.db.commit()
             self.db.refresh(grade)
+
+            notification_event_service.send_created_notification_emailsMB(
+                notification_events
+            )
 
             return grade
 
@@ -277,10 +321,12 @@ class GradingServiceMB:
                     max_score=assignment.max_score,
                 )
 
-            changes["graded_by"] = requesting_user_id
-            changes["graded_at"] = datetime.now(
+            graded_at = datetime.now(
                 timezone.utc
             )
+
+            changes["graded_by"] = requesting_user_id
+            changes["graded_at"] = graded_at
 
             grade = self.grade_repository.update_gradeMB(
                 grade=grade,
@@ -294,8 +340,52 @@ class GradingServiceMB:
                     new_status="graded",
                 )
 
+            notification_event_service = (
+                LMSNotificationEventServiceMB(self.db)
+            )
+
+            notification_events = [
+                notification_event_service.create_user_eventMB(
+                    user_id=submission.student_id,
+                    title="Assignment grade updated",
+                    message=(
+                        f"Your grade for {assignment.title} has been updated."
+                    ),
+                    notification_type="assignment_graded",
+                    related_resource_type="grade",
+                    related_resource_id=grade.id,
+                    event_key=(
+                        f"grade:{grade.id}:updated:{graded_at.isoformat()}"
+                    ),
+                )
+            ]
+
+            if grade.feedback:
+
+                notification_events.append(
+                    notification_event_service.create_user_eventMB(
+                        user_id=submission.student_id,
+                        title="Instructor feedback updated",
+                        message=(
+                            f"Your instructor has updated the feedback for "
+                            f"the assignment: {assignment.title}"
+                        ),
+                        notification_type="instructor_feedback",
+                        related_resource_type="grade",
+                        related_resource_id=grade.id,
+                        event_key=(
+                            f"grade:{grade.id}:feedback-updated:"
+                            f"{graded_at.isoformat()}"
+                        ),
+                    )
+                )
+
             self.db.commit()
             self.db.refresh(grade)
+
+            notification_event_service.send_created_notification_emailsMB(
+                notification_events
+            )
 
             return grade
 

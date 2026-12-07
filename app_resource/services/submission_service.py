@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from math import ceil
 
@@ -35,7 +34,9 @@ from app_resource.services.authorization_service import (
     AuthorizationServiceMB,
 )
 from app_resource.services.file_service import FileServiceMB
-
+from app_resource.services.notification_event_service import (
+    LMSNotificationEventServiceMB,
+)
 
 class SubmissionServiceMB:
 
@@ -272,7 +273,30 @@ class SubmissionServiceMB:
                 file_ids=submission_data.file_ids,
             )
 
+            notification_event_service = (
+                LMSNotificationEventServiceMB(self.db)
+            )
+
+            notification_events = [
+                notification_event_service.create_user_eventMB(
+                    user_id=student_id,
+                    title="Assignment submission received",
+                    message=(
+                        f"Your submission for {assignment.title} "
+                        "has been received successfully."
+                    ),
+                    notification_type="submission_confirmation",
+                    related_resource_type="submission",
+                    related_resource_id=submission.id,
+                    event_key=f"submission:{submission.id}:received",
+                )
+            ]
+
             self.db.commit()
+
+            notification_event_service.send_created_notification_emailsMB(
+                notification_events
+            )
 
             return self.get_submissionMB(
                 submission.id

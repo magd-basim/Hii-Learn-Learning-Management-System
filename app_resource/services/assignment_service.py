@@ -1,4 +1,3 @@
-
 from math import ceil
 
 from sqlalchemy.exc import IntegrityError
@@ -27,7 +26,9 @@ from app_resource.schemas.assignment import (
 from app_resource.services.authorization_service import (
     AuthorizationServiceMB,
 )
-
+from app_resource.services.notification_event_service import (
+    LMSNotificationEventServiceMB,
+)
 
 class AssignmentServiceMB:
 
@@ -435,6 +436,10 @@ class AssignmentServiceMB:
                 "Assignment settings are invalid"
             )
 
+        notification_event_service = (
+            LMSNotificationEventServiceMB(self.db)
+        )
+
         try:
 
             assignment = (
@@ -444,8 +449,26 @@ class AssignmentServiceMB:
                 )
             )
 
+            notification_events = (
+                notification_event_service.create_course_eventMB(
+                    course_id=assignment.course_id,
+                    title=f"New assignment: {assignment.title}",
+                    message=(
+                        f"A new assignment has been published: {assignment.title}"
+                    ),
+                    notification_type="assignment_published",
+                    related_resource_type="assignment",
+                    related_resource_id=assignment.id,
+                    event_key=f"assignment:{assignment.id}:published",
+                )
+            )
+
             self.db.commit()
             self.db.refresh(assignment)
+
+            notification_event_service.send_created_notification_emailsMB(
+                notification_events
+            )
 
             return assignment
 
