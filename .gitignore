@@ -3,7 +3,7 @@
 .venv/
 __pycache__/
 *.py[cod]
-
+.env.*
 .env
 .pytest_cache/
 .coverage
@@ -15,3 +15,7 @@ htmlcov/
 *.log
 
 var/uploads/
+
+# Frontend (Vite / React)
+FrontEnd/node_modules/
+FrontEnd/dist/

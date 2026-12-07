@@ -25,7 +25,7 @@ from app_resource.schemas.course_content import (
     LessonCreateSchemaMB,
     LessonMaterialCreateSchemaMB,
 )
-from app_resource.schemas.grady import GradeCreateSchemaMB
+from app_resource.schemas.grade import GradeCreateSchemaMB
 from app_resource.schemas.submission import SubmissionCreateSchemaMB
 from app_resource.services.assignment_service import AssignmentServiceMB
 from app_resource.services.authorization_service import AuthorizationServiceMB
