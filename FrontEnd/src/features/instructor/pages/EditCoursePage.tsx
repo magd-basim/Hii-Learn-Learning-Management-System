@@ -1,0 +1,302 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import type { CourseMB } from "../../courses/types/courseTypes";
+import {
+  archiveInstructorCourseMB,
+  getInstructorCourseMB,
+  publishInstructorCourseMB,
+  unpublishInstructorCourseMB,
+  updateInstructorCourseMB,
+} from "../api/instructorApi";
+import { handleApiErrorMB } from "../../../lib/axios";
+
+export default function EditCoursePageMB() {
+  const { courseId } = useParams<{ courseId: string }>();
+  const navigate = useNavigate();
+
+  const [course, setCourse] = useState<CourseMB | null>(null);
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    short_description: "",
+    thumbnail_url: "",
+    level: "all_levels",
+    language: "ar",
+    price: "0",
+    is_free: true,
+    visibility: "private",
+  });
+
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function loadCourseMB() {
+    if (!courseId) return;
+
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const result = await getInstructorCourseMB(Number(courseId));
+
+      setCourse(result);
+      setFormData({
+        title: result.title,
+        description: result.description,
+        short_description: result.short_description ?? "",
+        thumbnail_url: result.thumbnail_url ?? "",
+        level: result.level,
+        language: result.language,
+        price: String(result.price),
+        is_free: result.is_free,
+        visibility: result.visibility,
+      });
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadCourseMB();
+  }, [courseId]);
+
+  function updateFieldMB(
+    field: keyof typeof formData,
+    value: string | boolean,
+  ) {
+    setFormData((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  }
+
+  async function handleSaveMB(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!courseId) return;
+
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const price = Number(formData.price);
+
+      const updatedCourse = await updateInstructorCourseMB(
+        Number(courseId),
+        {
+          title: formData.title,
+          description: formData.description,
+          short_description: formData.short_description || null,
+          thumbnail_url: formData.thumbnail_url || null,
+          level: formData.level as
+            | "beginner"
+            | "intermediate"
+            | "advanced"
+            | "all_levels",
+          language: formData.language,
+          price,
+          is_free: formData.is_free,
+          visibility: formData.visibility as
+            | "public"
+            | "unlisted"
+            | "private",
+        },
+      );
+
+      setCourse(updatedCourse);
+      setMessage("Course updated successfully.");
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleCourseActionMB(
+    action: () => Promise<unknown>,
+    successMessage: string,
+  ) {
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      await action();
+      setMessage(successMessage);
+      await loadCourseMB();
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (isLoading) return <p>Loading course...</p>;
+
+  if (!course) {
+    return <p className="form-error">{error || "Course not found."}</p>;
+  }
+
+  return (
+    <section className="page-section">
+      <h1>Edit Course</h1>
+      <p>Current status: {course.status}</p>
+
+      {error && <p className="form-error">{error}</p>}
+      {message && <p className="form-success">{message}</p>}
+
+      <form className="data-form" onSubmit={handleSaveMB}>
+        <label>Title</label>
+        <input
+          value={formData.title}
+          onChange={(event) =>
+            updateFieldMB("title", event.target.value)
+          }
+          required
+        />
+
+        <label>Description</label>
+        <textarea
+          value={formData.description}
+          onChange={(event) =>
+            updateFieldMB("description", event.target.value)
+          }
+          required
+        />
+
+        <label>Short description</label>
+        <textarea
+          value={formData.short_description}
+          onChange={(event) =>
+            updateFieldMB("short_description", event.target.value)
+          }
+        />
+
+        <label>Thumbnail URL</label>
+        <input
+          type="url"
+          value={formData.thumbnail_url}
+          onChange={(event) =>
+            updateFieldMB("thumbnail_url", event.target.value)
+          }
+        />
+
+        <label>Level</label>
+        <select
+          value={formData.level}
+          onChange={(event) =>
+            updateFieldMB("level", event.target.value)
+          }
+        >
+          <option value="all_levels">All levels</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+
+        <label>Language</label>
+        <input
+          value={formData.language}
+          onChange={(event) =>
+            updateFieldMB("language", event.target.value)
+          }
+          required
+        />
+
+        <label>
+          <input
+            type="checkbox"
+            checked={formData.is_free}
+            onChange={(event) =>
+              updateFieldMB("is_free", event.target.checked)
+            }
+          />
+          Free course
+        </label>
+
+        <label>Price</label>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          disabled={formData.is_free}
+          value={formData.price}
+          onChange={(event) =>
+            updateFieldMB("price", event.target.value)
+          }
+        />
+
+        <label>Visibility</label>
+        <select
+          value={formData.visibility}
+          onChange={(event) =>
+            updateFieldMB("visibility", event.target.value)
+          }
+        >
+          <option value="private">Private</option>
+          <option value="unlisted">Unlisted</option>
+          <option value="public">Public</option>
+        </select>
+
+        <button type="submit" disabled={isSubmitting}>
+          Save changes
+        </button>
+      </form>
+
+      <div className="form-actions">
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={() =>
+            void handleCourseActionMB(
+              () => publishInstructorCourseMB(course.id),
+              "Course published.",
+            )
+          }
+        >
+          Publish course
+        </button>
+
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={() =>
+            void handleCourseActionMB(
+              () => unpublishInstructorCourseMB(course.id),
+              "Course unpublished.",
+            )
+          }
+        >
+          Unpublish course
+        </button>
+
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={() =>
+            void handleCourseActionMB(
+              () => archiveInstructorCourseMB(course.id),
+              "Course archived.",
+            )
+          }
+        >
+          Archive course
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            navigate(`/instructor/courses/${course.id}/content`)
+          }
+        >
+          Manage course content
+        </button>
+      </div>
+    </section>
+  );
+}
