@@ -1,7 +1,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { resetPasswordMB } from "../api/authApi";
+import { resetPasswordMB } from "../../users/api/authApi";
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function ResetPasswordFormMB() {

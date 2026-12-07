@@ -10,7 +10,7 @@ import type {
   MessageResponseMB,
   UserMB,
   EffectivePermissionMB,
-} from "../types/authTypes";
+} from "../../auth/types/authTypes";
 
 export async function registerUserMB(
   data: RegisterRequestMB,

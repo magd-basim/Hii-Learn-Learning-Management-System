@@ -4,7 +4,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import {
   confirmEmailVerificationMB,
   resendEmailVerificationMB,
-} from "../api/authApi";
+} from "../../users/api/authApi";
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function EmailVerificationFormMB() {

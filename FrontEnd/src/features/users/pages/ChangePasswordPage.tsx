@@ -1,6 +1,6 @@
 
 import { useState, type FormEvent } from "react";
-import { changePasswordMB } from "../../auth/api/authApi";
+import { changePasswordMB } from "../api/authApi";
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function ChangePasswordPageMB() {

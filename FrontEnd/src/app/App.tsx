@@ -1,4 +1,3 @@
-
 import { RouterProvider } from "react-router-dom";
 import { AppProvidersMB } from "./providers";
 import { routerMB } from "./router";

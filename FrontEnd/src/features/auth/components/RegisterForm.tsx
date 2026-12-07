@@ -1,7 +1,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { registerUserMB } from "../api/authApi";
+import { registerUserMB } from "../../users/api/authApi";
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function RegisterFormMB() {

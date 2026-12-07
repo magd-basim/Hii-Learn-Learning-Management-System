@@ -1,6 +1,6 @@
 
 import { useState, type FormEvent } from "react";
-import { requestPasswordResetMB } from "../api/authApi";
+import { requestPasswordResetMB } from "../../users/api/authApi";
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function ForgotPasswordFormMB() {

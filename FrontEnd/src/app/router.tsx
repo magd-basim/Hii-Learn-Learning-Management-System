@@ -1,60 +1,199 @@
 
 import {
+  createBrowserRouter,
   Navigate,
-  Route,
-  Routes,
 } from "react-router-dom";
 
-function HomePageMB() {
-  return (
-    <main className="page-container">
-      <h1>Hii Learn</h1>
-      <p>Learning Management System</p>
-      <p>Frontend initialization completed.</p>
-    </main>
-  );
+import PublicLayoutMB from "../components/layout/PublicLayout";
+import AdminLayoutMB from "../components/layout/AdminLayout";
+import InstructorLayoutMB from "../components/layout/InstructorLayout";
+import StudentLayoutMB from "../components/layout/StudentLayout";
+
+import { ProtectedRouteMB } from "../components/navigation/ProtectedRoute";
+import { PermissionGuardMB } from "../components/navigation/PermissionGuard";
+
+import UnauthorizedPageMB from "../components/feedback/UnauthorizedPage";
+import NotFoundPageMB from "../components/feedback/NotFoundPage";
+import FeaturePlaceholderPageMB from "../components/common/FeaturePlaceholderPage";
+
+import LoginPageMB from "../features/auth/pages/LoginPage";
+import RegisterPageMB from "../features/auth/pages/RegisterPage";
+import ForgotPasswordPageMB from "../features/auth/pages/ForgotPasswordPage";
+import ResetPasswordPageMB from "../features/auth/pages/ResetPasswordPage";
+import VerifyEmailPageMB from "../features/auth/pages/VerifyEmailPage";
+import TwoFactorVerificationPageMB from "../features/auth/pages/TwoFactorVerificationPage";
+import GoogleCallbackPageMB from "../features/auth/pages/GoogleCallbackPage";
+
+import ProfilePageMB from "../features/users/pages/ProfilePage";
+import EditProfilePageMB from "../features/users/pages/EditProfilePage";
+import ChangePasswordPageMB from "../features/users/pages/ChangePasswordPage";
+import SessionsPageMB from "../features/users/pages/SessionsPage";
+import SecuritySettingsPageMB from "../features/users/pages/SecuritySettingsPage";
+
+function protectedPageMB(element: React.ReactNode) {
+  return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
 
-function UnauthorizedPageMB() {
-  return (
-    <main className="page-container">
-      <h1>403 - Unauthorized</h1>
-      <p>You do not have permission to access this page.</p>
-    </main>
-  );
-}
-
-function NotFoundPageMB() {
-  return (
-    <main className="page-container">
-      <h1>404 - Page Not Found</h1>
-      <p>The requested page does not exist.</p>
-    </main>
-  );
-}
-
-export default function RouterMB() {
-  return (
-    <Routes>
-      <Route
-        path="/"
-        element={<HomePageMB />}
-      />
-
-      <Route
-        path="/unauthorized"
-        element={<UnauthorizedPageMB />}
-      />
-
-      <Route
-        path="/404"
-        element={<NotFoundPageMB />}
-      />
-
-      <Route
-        path="*"
-        element={<Navigate to="/404" replace />}
-      />
-    </Routes>
-  );
-}
+export const routerMB = createBrowserRouter([
+  {
+    element: <PublicLayoutMB />,
+    children: [
+      {
+        path: "/",
+        element: <FeaturePlaceholderPageMB title="Welcome to Hii Learn" />,
+      },
+      {
+        path: "/courses",
+        element: <FeaturePlaceholderPageMB title="Course Catalog" />,
+      },
+      {
+        path: "/login",
+        element: <LoginPageMB />,
+      },
+      {
+        path: "/register",
+        element: <RegisterPageMB />,
+      },
+      {
+        path: "/forgot-password",
+        element: <ForgotPasswordPageMB />,
+      },
+      {
+        path: "/reset-password",
+        element: <ResetPasswordPageMB />,
+      },
+      {
+        path: "/verify-email",
+        element: <VerifyEmailPageMB />,
+      },
+      {
+        path: "/two-factor",
+        element: <TwoFactorVerificationPageMB />,
+      },
+      {
+        path: "/auth/google/callback",
+        element: <GoogleCallbackPageMB />,
+      },
+      {
+        path: "/unauthorized",
+        element: <UnauthorizedPageMB />,
+      },
+    ],
+  },
+  {
+    path: "/account",
+    element: protectedPageMB(<FeaturePlaceholderPageMB title="Account" />),
+  },
+  {
+    path: "/profile",
+    element: protectedPageMB(<ProfilePageMB />),
+  },
+  {
+    path: "/profile/edit",
+    element: protectedPageMB(<EditProfilePageMB />),
+  },
+  {
+    path: "/profile/change-password",
+    element: protectedPageMB(<ChangePasswordPageMB />),
+  },
+  {
+    path: "/profile/sessions",
+    element: protectedPageMB(<SessionsPageMB />),
+  },
+  {
+    path: "/profile/security",
+    element: protectedPageMB(<SecuritySettingsPageMB />),
+  },
+  {
+    path: "/admin",
+    element: protectedPageMB(
+      <PermissionGuardMB
+        anyPermissions={[
+          "user.read",
+          "role.read",
+          "permission.read",
+        ]}
+      >
+        <AdminLayoutMB />
+      </PermissionGuardMB>,
+    ),
+    children: [
+      {
+        index: true,
+        element: <FeaturePlaceholderPageMB title="Administrator Dashboard" />,
+      },
+      {
+        path: "users",
+        element: <FeaturePlaceholderPageMB title="Manage Users" />,
+      },
+      {
+        path: "roles",
+        element: <FeaturePlaceholderPageMB title="Manage Roles" />,
+      },
+      {
+        path: "permissions",
+        element: <FeaturePlaceholderPageMB title="Manage Permissions" />,
+      },
+      {
+        path: "courses",
+        element: <FeaturePlaceholderPageMB title="Manage Courses" />,
+      },
+    ],
+  },
+  {
+    path: "/instructor",
+    element: protectedPageMB(<InstructorLayoutMB />),
+    children: [
+      {
+        index: true,
+        element: <FeaturePlaceholderPageMB title="Instructor Dashboard" />,
+      },
+      {
+        path: "courses",
+        element: <FeaturePlaceholderPageMB title="Instructor Courses" />,
+      },
+      {
+        path: "courses/create",
+        element: <FeaturePlaceholderPageMB title="Create Course" />,
+      },
+      {
+        path: "assignments",
+        element: <FeaturePlaceholderPageMB title="Assignments" />,
+      },
+      {
+        path: "submissions",
+        element: <FeaturePlaceholderPageMB title="Submissions" />,
+      },
+    ],
+  },
+  {
+    path: "/student",
+    element: protectedPageMB(<StudentLayoutMB />),
+    children: [
+      {
+        index: true,
+        element: <FeaturePlaceholderPageMB title="Student Dashboard" />,
+      },
+      {
+        path: "courses",
+        element: <FeaturePlaceholderPageMB title="My Courses" />,
+      },
+      {
+        path: "assignments",
+        element: <FeaturePlaceholderPageMB title="My Assignments" />,
+      },
+      {
+        path: "grades",
+        element: <FeaturePlaceholderPageMB title="My Grades" />,
+      },
+      {
+        path: "certificates",
+        element: <FeaturePlaceholderPageMB title="My Certificates" />,
+      },
+    ],
+  },
+  {
+    path: "*",
+    element: <NotFoundPageMB />,
+  },
+]);

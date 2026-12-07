@@ -25,7 +25,7 @@ import {
   logoutUserMB as logoutRequestMB,
   refreshUserTokenMB,
   verifyTwoFactorLoginMB,
-} from "../api/authApi";
+} from "../../users/api/authApi";
 
 import type {
   EffectivePermissionMB,
