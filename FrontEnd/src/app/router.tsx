@@ -1,7 +1,6 @@
 
 import {
   createBrowserRouter,
-  Navigate,
 } from "react-router-dom";
 
 import PublicLayoutMB from "../components/layout/PublicLayout";
@@ -30,6 +29,10 @@ import ChangePasswordPageMB from "../features/users/pages/ChangePasswordPage";
 import SessionsPageMB from "../features/users/pages/SessionsPage";
 import SecuritySettingsPageMB from "../features/users/pages/SecuritySettingsPage";
 
+import CourseCatalogPageMB from "../features/courses/pages/CourseCatalogPage";
+import CourseDetailsPageMB from "../features/courses/pages/CourseDetailsPage";
+import MyCoursesPageMB from "../features/courses/pages/MyCoursesPage";
+
 function protectedPageMB(element: React.ReactNode) {
   return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
@@ -44,7 +47,11 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "/courses",
-        element: <FeaturePlaceholderPageMB title="Course Catalog" />,
+        element: <CourseCatalogPageMB />,
+      },
+      {
+        path: "/courses/:slug",
+        element: <CourseDetailsPageMB />,
       },
       {
         path: "/login",
@@ -81,10 +88,6 @@ export const routerMB = createBrowserRouter([
     ],
   },
   {
-    path: "/account",
-    element: protectedPageMB(<FeaturePlaceholderPageMB title="Account" />),
-  },
-  {
     path: "/profile",
     element: protectedPageMB(<ProfilePageMB />),
   },
@@ -103,6 +106,10 @@ export const routerMB = createBrowserRouter([
   {
     path: "/profile/security",
     element: protectedPageMB(<SecuritySettingsPageMB />),
+  },
+  {
+    path: "/my-courses",
+    element: protectedPageMB(<MyCoursesPageMB />),
   },
   {
     path: "/admin",
@@ -176,7 +183,7 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "courses",
-        element: <FeaturePlaceholderPageMB title="My Courses" />,
+        element: <MyCoursesPageMB />,
       },
       {
         path: "assignments",

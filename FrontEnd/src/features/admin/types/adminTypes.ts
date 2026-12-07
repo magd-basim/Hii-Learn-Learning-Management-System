@@ -1,0 +1,49 @@
+export type RoleMB = {
+  id: number;
+  name: string;
+  code: string;
+  description: string | null;
+  scope_type: "system" | "course";
+  is_system: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PermissionMB = {
+  id: number;
+  code: string;
+  resource: string;
+  action: string;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RoleCreateRequestMB = {
+  name: string;
+  code: string;
+  description?: string | null;
+  scope_type: "system" | "course";
+};
+
+export type RoleAssignmentRequestMB = {
+  user_id: number;
+  role_id: number;
+  scope_type: "system" | "course";
+  scope_id?: number | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+};
+
+export type AuditLogMB = {
+  id: number;
+  user_id: number | null;
+  action: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  description: string | null;
+  ip_address: string | null;
+  created_at: string;
+};
