@@ -1,0 +1,66 @@
+export type CourseMB = {
+  id: number;
+  title: string;
+  slug: string;
+  description: string;
+  short_description: string | null;
+  thumbnail_url: string | null;
+  level: "beginner" | "intermediate" | "advanced" | "all_levels";
+  language: string;
+  price: string | number;
+  is_free: boolean;
+  status: string;
+  visibility: string;
+  created_by: number;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CourseListResponseMB = {
+  items: CourseMB[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+};
+
+export type CourseSectionMB = {
+  id: number;
+  course_id: number;
+  title: string;
+  description: string | null;
+  position: number;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LessonMB = {
+  id: number;
+  section_id: number;
+  title: string;
+  description: string | null;
+  content: string | null;
+  content_type: "text" | "video" | "external";
+  video_url: string | null;
+  duration_minutes: number;
+  position: number;
+  is_preview: boolean;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EnrollmentMB = {
+  id: number;
+  student_id: number;
+  course_id: number;
+  status: "pending" | "active" | "completed" | "cancelled";
+  enrolled_at: string;
+  activated_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
