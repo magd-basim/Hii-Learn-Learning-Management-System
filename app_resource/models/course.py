@@ -1,5 +1,5 @@
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -13,10 +13,15 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from app_resource.models.course_content import CourseSectionModelMB
+    from app_resource.models.enrollment import EnrollmentModelMB
+    from app_resource.models.assignment import AssignmentModelMB
+    from app_resource.models.course_communication import AnnouncementModelMB
 from app_resource.database.base import Base
-
 
 class CourseModelMB(Base):
 
@@ -39,14 +44,28 @@ class CourseModelMB(Base):
             "level IN ('beginner', 'intermediate', 'advanced', 'all_levels')",
             name="ck_courses_level",
         ),
-        Index("ix_courses_status_created_at", "status", "created_at"),
-        Index("ix_courses_created_by", "created_by"),
-        Index("ix_courses_visibility_status", "visibility", "status"),
-
         CheckConstraint(
             "(is_free = TRUE AND price = 0) OR "
             "(is_free = FALSE AND price > 0)",
             name="ck_courses_free_price_consistency",
+        ),
+        Index(
+            "ix_courses_status_created_at",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "ix_courses_created_by",
+            "created_by",
+        ),
+        Index(
+            "ix_courses_created_at",
+            "created_at",
+        ),
+        Index(
+            "ix_courses_visibility_status",
+            "visibility",
+            "status",
         ),
     )
 
@@ -96,7 +115,7 @@ class CourseModelMB(Base):
 
     price: Mapped[Decimal] = mapped_column(
         Numeric(10, 2),
-         default=Decimal("0.00"),
+        default=Decimal("0.00"),
         nullable=False,
     )
 
@@ -139,4 +158,25 @@ class CourseModelMB(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+
+    sections: Mapped[list["CourseSectionModelMB"]] = relationship(
+        "CourseSectionModelMB",
+        back_populates="course",
+        passive_deletes=True,
+    )
+
+    enrollments: Mapped[list["EnrollmentModelMB"]] = relationship(
+        "EnrollmentModelMB",
+        passive_deletes=True,
+    )
+
+    assignments: Mapped[list["AssignmentModelMB"]] = relationship(
+        "AssignmentModelMB",
+        passive_deletes=True,
+    )
+
+    announcements: Mapped[list["AnnouncementModelMB"]] = relationship(
+        "AnnouncementModelMB",
+        passive_deletes=True,
     )

@@ -1,6 +1,4 @@
-
 from datetime import datetime, timezone
-from decimal import Decimal
 from io import BytesIO
 from secrets import token_hex, token_urlsafe
 from xml.sax.saxutils import escape
@@ -55,7 +53,6 @@ from app_resource.services.authorization_service import (
     AuthorizationServiceMB,
 )
 from app_resource.services.storage_service import StorageServiceMB
-
 
 class CertificateServiceMB:
 
@@ -487,18 +484,17 @@ class CertificateServiceMB:
                 )
 
             existing_certificate = (
-                self.certificate_repository.get_certificate_by_verification_codeMB(
-                    verification_code=""
+                self.certificate_repository.get_student_course_certificateMB(
+                    student_id=student_id,
+                    course_id=course_id,
                 )
             )
 
             if existing_certificate:
                 raise CertificateAlreadyIssuedErrorMB(
-                    "A certificate has already been issued"
+                    "A certificate has already been issued for this course"
                 )
 
-            # The student/course unique constraint is the final
-            # protection against duplicate certificate issuance.
             student = self.db.get(
                 UserModelMB,
                 student_id,
@@ -590,9 +586,19 @@ class CertificateServiceMB:
                     storage_path
                 )
 
-            raise CertificateAlreadyIssuedErrorMB(
-                "A certificate already exists for this student and course"
+            existing_certificate = (
+                self.certificate_repository.get_student_course_certificateMB(
+                    student_id=student_id,
+                    course_id=course_id,
+                )
             )
+
+            if existing_certificate:
+                raise CertificateAlreadyIssuedErrorMB(
+                    "A certificate already exists for this student and course"
+                )
+
+            raise
 
         except Exception:
 

@@ -4,7 +4,7 @@ from app_resource.api.v1.endpoints import (health,auth,users,email_verification,
                                            ,  audit_logs, courses, course_content
                                            ,files, enrollments, course_communication
                                            ,notifications, assignments, submissions
-                                           , grades, learning_progress)
+                                           , grades, learning_progress, certificates)
 
 
 api_router = APIRouter()
@@ -30,3 +30,4 @@ api_router.include_router(assignments.router)
 api_router.include_router(submissions.router)
 api_router.include_router(grades.router)
 api_router.include_router(learning_progress.router)
+api_router.include_router(certificates.router)

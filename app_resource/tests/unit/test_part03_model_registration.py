@@ -1,104 +1,155 @@
-
 from sqlalchemy.orm import configure_mappers
 
 import app_resource.models
 
 from app_resource.database.base import Base
 
+EXPECTED_PART03_TABLES = {
+    "courses",
+    "course_sections",
+    "lessons",
+    "lesson_materials",
+    "stored_files",
+    "enrollments",
+    "assignments",
+    "submissions",
+    "submission_files",
+    "grades",
+    "lesson_progress",
+    "certificates",
+    "announcements",
+    "discussion_threads",
+    "discussion_replies",
+    "notifications",
+}
 
 def test_part03_models_are_registeredMB():
-
-    expected_tables = {
-        "courses",
-        "course_sections",
-        "lessons",
-        "lesson_materials",
-        "stored_files",
-        "enrollments",
-        "announcements",
-        "discussion_threads",
-        "discussion_replies",
-        "notifications",
-    }
 
     registered_tables = set(
         Base.metadata.tables.keys()
     )
 
-    missing_tables = expected_tables - registered_tables
+    missing_tables = (
+        EXPECTED_PART03_TABLES - registered_tables
+    )
 
     assert not missing_tables, (
         f"Models are not registered: {sorted(missing_tables)}"
     )
 
+def test_part03_foreign_keys_are_registeredMB():
 
-def test_communication_foreign_keys_are_registeredMB():
-
-    announcement_table = Base.metadata.tables[
-        "announcements"
-    ]
-
-    thread_table = Base.metadata.tables[
-        "discussion_threads"
-    ]
-
-    reply_table = Base.metadata.tables[
-        "discussion_replies"
-    ]
-
-    notification_table = Base.metadata.tables[
-        "notifications"
-    ]
-
-    assert any(
-        foreign_key.target_fullname == "courses.id"
-        for foreign_key in announcement_table.foreign_keys
-    )
-
-    assert any(
-        foreign_key.target_fullname == "courses.id"
-        for foreign_key in thread_table.foreign_keys
-    )
-
-    assert any(
-        foreign_key.target_fullname == "lessons.id"
-        for foreign_key in thread_table.foreign_keys
-    )
-
-    assert any(
-        foreign_key.target_fullname == "discussion_threads.id"
-        for foreign_key in reply_table.foreign_keys
-    )
-
-    assert any(
-        foreign_key.target_fullname == "discussion_replies.id"
-        for foreign_key in reply_table.foreign_keys
-    )
-
-    assert any(
-        foreign_key.target_fullname == "users.id"
-        for foreign_key in notification_table.foreign_keys
-    )
-
-
-def test_notification_event_key_unique_constraintMB():
-
-    notification_table = Base.metadata.tables[
-        "notifications"
-    ]
-
-    unique_columns = {
-        tuple(column.name for column in constraint.columns)
-        for constraint in notification_table.constraints
-        if constraint.__class__.__name__ == "UniqueConstraint"
+    expected_foreign_keys = {
+        "assignments": {
+            "courses.id",
+            "lessons.id",
+            "users.id",
+        },
+        "submissions": {
+            "assignments.id",
+            "users.id",
+        },
+        "submission_files": {
+            "submissions.id",
+            "stored_files.id",
+        },
+        "grades": {
+            "submissions.id",
+            "users.id",
+        },
+        "lesson_progress": {
+            "users.id",
+            "lessons.id",
+            "courses.id",
+        },
+        "certificates": {
+            "users.id",
+            "courses.id",
+            "enrollments.id",
+        },
+        "notifications": {
+            "users.id",
+        },
     }
 
-    assert ("user_id", "event_key") in unique_columns
+    for table_name, expected_targets in expected_foreign_keys.items():
 
+        table = Base.metadata.tables[table_name]
+
+        actual_targets = {
+            foreign_key.target_fullname
+            for foreign_key in table.foreign_keys
+        }
+
+        missing_targets = expected_targets - actual_targets
+
+        assert not missing_targets, (
+            f"{table_name} is missing foreign keys: "
+            f"{sorted(missing_targets)}"
+        )
+
+def test_part03_unique_constraints_are_registeredMB():
+
+    expected_constraints = {
+        "submissions": {
+            (
+                "assignment_id",
+                "student_id",
+                "attempt_number",
+            ),
+        },
+        "submission_files": {
+            (
+                "submission_id",
+                "file_id",
+            ),
+        },
+        "grades": {
+            ("submission_id",),
+        },
+        "lesson_progress": {
+            (
+                "student_id",
+                "lesson_id",
+            ),
+        },
+        "certificates": {
+            ("certificate_number",),
+            ("verification_code",),
+            (
+                "student_id",
+                "course_id",
+            ),
+        },
+        "notifications": {
+            (
+                "user_id",
+                "event_key",
+            ),
+        },
+    }
+
+    for table_name, expected_sets in expected_constraints.items():
+
+        table = Base.metadata.tables[table_name]
+
+        actual_sets = {
+            tuple(column.name for column in constraint.columns)
+            for constraint in table.constraints
+            if constraint.__class__.__name__ == "UniqueConstraint"
+        }
+
+        missing_sets = expected_sets - actual_sets
+
+        assert not missing_sets, (
+            f"{table_name} is missing unique constraints: "
+            f"{sorted(missing_sets)}"
+        )
 
 def test_sqlalchemy_relationship_mappings_are_validMB():
 
     configure_mappers()
 
-    assert "discussion_threads" in Base.metadata.tables
-    assert "discussion_replies" in Base.metadata.tables
+    assert set(Base.metadata.tables.keys()).issuperset(
+        EXPECTED_PART03_TABLES
+    )

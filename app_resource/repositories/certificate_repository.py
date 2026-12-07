@@ -1,9 +1,7 @@
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app_resource.models.certificate import CertificateModelMB
-
 
 class CertificateRepositoryMB:
 
@@ -65,6 +63,21 @@ class CertificateRepositoryMB:
 
         return self.db.scalar(statement)
 
+    def get_student_course_certificateMB(
+        self,
+        student_id: int,
+        course_id: int,
+    ):
+
+        statement = select(
+            CertificateModelMB
+        ).where(
+            CertificateModelMB.student_id == student_id,
+            CertificateModelMB.course_id == course_id,
+        )
+
+        return self.db.scalar(statement)
+
     def get_student_certificatesMB(
         self,
         student_id: int,
@@ -112,6 +125,7 @@ class CertificateRepositoryMB:
     ):
 
         for field, value in update_data.items():
+
             setattr(
                 certificate,
                 field,

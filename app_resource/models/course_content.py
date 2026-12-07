@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from sqlalchemy import (
@@ -13,10 +12,12 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
-
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from app_resource.models.course import CourseModelMB
 from app_resource.database.base import Base
-
 
 class CourseSectionModelMB(Base):
 
@@ -82,6 +83,17 @@ class CourseSectionModelMB(Base):
         nullable=False,
     )
 
+    course: Mapped["CourseModelMB"] = relationship(
+        "CourseModelMB",
+        back_populates="sections",
+    )
+
+    lessons: Mapped[list["LessonModelMB"]] = relationship(
+        "LessonModelMB",
+        back_populates="section",
+        passive_deletes=True,
+        order_by="LessonModelMB.position",
+    )
 
 class LessonModelMB(Base):
 
@@ -189,6 +201,17 @@ class LessonModelMB(Base):
         nullable=False,
     )
 
+    section: Mapped["CourseSectionModelMB"] = relationship(
+        "CourseSectionModelMB",
+        back_populates="lessons",
+    )
+
+    materials: Mapped[list["LessonMaterialModelMB"]] = relationship(
+        "LessonMaterialModelMB",
+        back_populates="lesson",
+        passive_deletes=True,
+        order_by="LessonMaterialModelMB.created_at",
+    )
 
 class LessonMaterialModelMB(Base):
 
@@ -240,4 +263,9 @@ class LessonMaterialModelMB(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    lesson: Mapped["LessonModelMB"] = relationship(
+        "LessonModelMB",
+        back_populates="materials",
     )
