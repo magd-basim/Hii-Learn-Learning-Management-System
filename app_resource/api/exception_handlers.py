@@ -1,3 +1,4 @@
+
 import logging
 
 from fastapi import Request
@@ -5,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app_resource.core.exceptions import (
     BusinessErrorMB,
+
     UserAlreadyExistsErrorMB,
     UserNotFoundErrorMB,
     InvalidCredentialsErrorMB,
@@ -13,12 +15,14 @@ from app_resource.core.exceptions import (
     InvalidTokenErrorMB,
     ExpiredTokenErrorMB,
     RevokedTokenErrorMB,
+
     ExternalAuthConfigurationErrorMB,
     ExternalAuthStateErrorMB,
     ExternalAuthTokenErrorMB,
     ExternalAccountLinkRequiredErrorMB,
     ExternalAccountNotFoundErrorMB,
     ExternalAccountUnlinkErrorMB,
+
     TwoFactorAlreadyEnabledErrorMB,
     TwoFactorNotEnabledErrorMB,
     TwoFactorMethodErrorMB,
@@ -29,6 +33,7 @@ from app_resource.core.exceptions import (
     OTPResendWaitErrorMB,
     RecoveryCodeInvalidErrorMB,
     LoginChallengeInvalidErrorMB,
+
     EmailAlreadyVerifiedErrorMB,
     EmailVerificationTokenInvalidErrorMB,
     EmailVerificationTokenExpiredErrorMB,
@@ -39,6 +44,7 @@ from app_resource.core.exceptions import (
     InvalidCurrentPasswordErrorMB,
     EmailSendingErrorMB,
     PasswordPolicyErrorMB,
+
     PermissionDeniedErrorMB,
     RoleNotFoundErrorMB,
     PermissionNotFoundErrorMB,
@@ -50,6 +56,10 @@ from app_resource.core.exceptions import (
     ResourceAccessDeniedErrorMB,
     RoleHierarchyErrorMB,
     PermissionDenialErrorMB,
+
+    DiscussionClosedErrorMB,
+    FileSizeLimitExceededErrorMB,
+    InvalidFileTypeErrorMB,
 )
 
 
@@ -80,6 +90,7 @@ async def business_error_handlerMB(
     exc: BusinessErrorMB,
 ):
 
+    # Two-factor authentication failures.
     if isinstance(
         exc,
         (
@@ -105,6 +116,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # Authentication failures.
     if isinstance(
         exc,
         (
@@ -136,6 +148,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # External service configuration.
     if isinstance(
         exc,
         (
@@ -148,20 +161,35 @@ async def business_error_handlerMB(
             status_code=503,
             content={
                 "error": type(exc).__name__,
-                "message": "The requested security service is unavailable",
+                "message": (
+                    "The requested security service is unavailable"
+                ),
             },
         )
 
-    if isinstance(exc, ExternalAccountLinkRequiredErrorMB):
+    # Unsupported file media type.
+    if isinstance(exc, InvalidFileTypeErrorMB):
 
         return JSONResponse(
-            status_code=409,
+            status_code=415,
             content={
                 "error": type(exc).__name__,
                 "message": str(exc),
             },
         )
 
+    # File exceeds configured size.
+    if isinstance(exc, FileSizeLimitExceededErrorMB):
+
+        return JSONResponse(
+            status_code=413,
+            content={
+                "error": type(exc).__name__,
+                "message": str(exc),
+            },
+        )
+
+    # Not found.
     if isinstance(
         exc,
         (
@@ -180,14 +208,17 @@ async def business_error_handlerMB(
             },
         )
 
+    # Conflicting or duplicate resource state.
     if isinstance(
         exc,
         (
+            ExternalAccountLinkRequiredErrorMB,
             ExternalAccountUnlinkErrorMB,
             RoleHierarchyErrorMB,
             PermissionDenialErrorMB,
             UserAlreadyExistsErrorMB,
             EmailAlreadyVerifiedErrorMB,
+            DiscussionClosedErrorMB,
         ),
     ):
 
@@ -199,6 +230,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # Authorization failures.
     if isinstance(
         exc,
         (
@@ -218,6 +250,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # Invalid authorization or request state.
     if isinstance(
         exc,
         (
@@ -235,6 +268,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # Rate limiting.
     if isinstance(
         exc,
         (
@@ -251,6 +285,7 @@ async def business_error_handlerMB(
             },
         )
 
+    # Invalid or expired tokens.
     if isinstance(
         exc,
         (
@@ -268,7 +303,15 @@ async def business_error_handlerMB(
             },
         )
 
-    if isinstance(exc, PasswordPolicyErrorMB):
+    # Validation and business errors.
+    if isinstance(
+        exc,
+        (
+            PasswordPolicyErrorMB,
+            InvalidRoleAssignmentErrorMB,
+            InvalidScopeErrorMB,
+        ),
+    ):
         status_code = 422
 
     elif isinstance(exc, EmailSendingErrorMB):
@@ -287,12 +330,15 @@ async def business_error_handlerMB(
         status_code = 400
 
     if status_code >= 500:
+
         logger.error(
             "Business error: %s",
             type(exc).__name__,
             exc_info=True,
         )
+
     else:
+
         logger.warning(
             "Business error: %s",
             type(exc).__name__,

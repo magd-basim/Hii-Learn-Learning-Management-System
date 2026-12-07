@@ -1,5 +1,9 @@
+
 class BusinessErrorMB(Exception):
     pass
+
+
+# User and Authentication Exceptions
 
 
 class UserAlreadyExistsErrorMB(BusinessErrorMB):
@@ -74,6 +78,9 @@ class PasswordPolicyErrorMB(BusinessErrorMB):
     pass
 
 
+# External Authentication Exceptions
+
+
 class ExternalAuthConfigurationErrorMB(BusinessErrorMB):
     pass
 
@@ -96,6 +103,9 @@ class ExternalAccountNotFoundErrorMB(BusinessErrorMB):
 
 class ExternalAccountUnlinkErrorMB(BusinessErrorMB):
     pass
+
+
+# Two-Factor Authentication Exceptions
 
 
 class TwoFactorAlreadyEnabledErrorMB(BusinessErrorMB):
@@ -142,6 +152,9 @@ class LoginChallengeInvalidErrorMB(BusinessErrorMB):
     pass
 
 
+# Authorization Exceptions
+
+
 class PermissionDeniedErrorMB(BusinessErrorMB):
     pass
 
@@ -183,4 +196,191 @@ class RoleHierarchyErrorMB(BusinessErrorMB):
 
 
 class PermissionDenialErrorMB(BusinessErrorMB):
+    pass
+
+
+# Course Exceptions
+
+
+class CourseNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class CourseAlreadyExistsErrorMB(UserAlreadyExistsErrorMB):
+    pass
+
+
+class InvalidCourseStatusErrorMB(BusinessErrorMB):
+    pass
+
+
+class CourseNotPublishedErrorMB(BusinessErrorMB):
+    pass
+
+
+class CourseNotAvailableErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class CourseHasExistingRecordsErrorMB(UserAlreadyExistsErrorMB):
+    pass
+
+
+# Course Content Exceptions
+
+
+class SectionNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class LessonNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class InvalidCourseContentErrorMB(BusinessErrorMB):
+    pass
+
+
+class UnpublishedContentErrorMB(BusinessErrorMB):
+    pass
+
+
+class InvalidContentOrderErrorMB(BusinessErrorMB):
+    pass
+
+
+# Enrollment Exceptions
+
+
+class EnrollmentNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class AlreadyEnrolledErrorMB(UserAlreadyExistsErrorMB):
+    pass
+
+
+class EnrollmentNotAllowedErrorMB(PermissionDeniedErrorMB):
+    pass
+
+
+class InactiveEnrollmentErrorMB(PermissionDeniedErrorMB):
+    pass
+
+
+class CourseEnrollmentClosedErrorMB(BusinessErrorMB):
+    pass
+
+
+# Assignment and Submission Exceptions
+
+
+class AssignmentNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class AssignmentNotAvailableErrorMB(BusinessErrorMB):
+    pass
+
+
+class AssignmentClosedErrorMB(BusinessErrorMB):
+    pass
+
+
+class SubmissionNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class SubmissionLimitExceededErrorMB(BusinessErrorMB):
+    pass
+
+
+class LateSubmissionNotAllowedErrorMB(BusinessErrorMB):
+    pass
+
+
+class InvalidSubmissionErrorMB(BusinessErrorMB):
+    pass
+
+
+# Grading Exceptions
+
+
+class GradeNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class InvalidGradeScoreErrorMB(BusinessErrorMB):
+    pass
+
+
+class SubmissionAlreadyGradedErrorMB(UserAlreadyExistsErrorMB):
+    pass
+
+
+# Progress and Certificate Exceptions
+
+
+class ProgressRecordNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class CourseCompletionNotAllowedErrorMB(BusinessErrorMB):
+    pass
+
+
+class CertificateNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class CertificateAlreadyIssuedErrorMB(UserAlreadyExistsErrorMB):
+    pass
+
+
+class InvalidCertificateErrorMB(BusinessErrorMB):
+    pass
+
+
+# File Exceptions
+
+
+class FileNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class InvalidFileTypeErrorMB(BusinessErrorMB):
+    pass
+
+
+class FileSizeLimitExceededErrorMB(BusinessErrorMB):
+    pass
+
+
+class FileAccessDeniedErrorMB(ResourceAccessDeniedErrorMB):
+    pass
+
+
+# Course Communication Exceptions
+
+
+class AnnouncementNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class DiscussionNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+class DiscussionClosedErrorMB(BusinessErrorMB):
+    pass
+
+
+class ReplyNotFoundErrorMB(UserNotFoundErrorMB):
+    pass
+
+
+# Notification Exceptions
+
+
+class NotificationNotFoundErrorMB(UserNotFoundErrorMB):
     pass

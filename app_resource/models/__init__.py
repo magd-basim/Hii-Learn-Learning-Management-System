@@ -31,6 +31,7 @@ from app_resource.models.course_communication import (
     DiscussionThreadModelMB,
     DiscussionReplyModelMB,
 )
+from app_resource.models.notification import NotificationModelMB
 
 
 __all__ = [
@@ -62,4 +63,5 @@ __all__ = [
     "AnnouncementModelMB",
     "DiscussionThreadModelMB",
     "DiscussionReplyModelMB",
+    "NotificationModelMB",
 ]
