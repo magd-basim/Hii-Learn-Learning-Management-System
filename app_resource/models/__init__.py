@@ -26,12 +26,20 @@ from app_resource.models.course_content import (
 )
 from app_resource.models.stored_file import StoredFileModelMB
 from app_resource.models.enrollment import EnrollmentModelMB
+from app_resource.models.assignment import AssignmentModelMB
+from app_resource.models.submission import (
+    SubmissionModelMB,
+    SubmissionFileModelMB,
+)
+from app_resource.models.grade import GradeModelMB
+from app_resource.models.learning_progress import LessonProgressModelMB
 from app_resource.models.course_communication import (
     AnnouncementModelMB,
     DiscussionThreadModelMB,
     DiscussionReplyModelMB,
 )
 from app_resource.models.notification import NotificationModelMB
+from app_resource.models.certificate import CertificateModelMB
 
 
 __all__ = [
@@ -60,8 +68,14 @@ __all__ = [
     "LessonMaterialModelMB",
     "StoredFileModelMB",
     "EnrollmentModelMB",
+    "AssignmentModelMB",
+    "SubmissionModelMB",
+    "SubmissionFileModelMB",
+    "GradeModelMB",
+    "LessonProgressModelMB",
     "AnnouncementModelMB",
     "DiscussionThreadModelMB",
     "DiscussionReplyModelMB",
     "NotificationModelMB",
+    "CertificateModelMB",
 ]
