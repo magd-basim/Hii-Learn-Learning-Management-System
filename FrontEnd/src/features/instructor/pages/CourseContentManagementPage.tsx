@@ -1,20 +1,27 @@
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
+
 import type {
   CourseSectionMB,
   LessonMB,
 } from "../../courses/types/courseTypes";
+
+import {
+  getCourseSectionsMB,
+  getSectionLessonsMB,
+} from "../../courses/api/courseApi";
+
 import {
   createCourseSectionMB,
   createLessonMB,
   deleteCourseSectionMB,
   deleteLessonMB,
-  getCourseSectionsMB,
-  getSectionLessonsMB,
   publishLessonMB,
   reorderCourseSectionsMB,
   reorderLessonsMB,
 } from "../api/instructorApi";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 type SectionContentMB = {
@@ -322,9 +329,7 @@ export default function CourseContentManagementPageMB() {
         <label>Content</label>
         <textarea
           value={lessonContent}
-          onChange={(event) =>
-            setLessonContent(event.target.value)
-          }
+          onChange={(event) => setLessonContent(event.target.value)}
         />
 
         <label>Video URL</label>

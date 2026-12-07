@@ -1,10 +1,10 @@
-
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,7 +12,6 @@ import {
 import {
   clearTokensMB,
   getRefreshTokenMB,
-  notifyAuthenticationFailureMB,
   setAuthenticationFailureHandlerMB,
   setTokensMB,
 } from "../../../lib/apiAuthBridge";
@@ -25,7 +24,7 @@ import {
   logoutUserMB as logoutRequestMB,
   refreshUserTokenMB,
   verifyTwoFactorLoginMB,
-} from "../../users/api/authApi";
+} from "../api/authApi";
 
 import type {
   EffectivePermissionMB,
@@ -62,8 +61,10 @@ type AuthProviderPropsMB = {
 function isTokenResponseMB(
   response: LoginResponseMB,
 ): response is TokenResponseMB {
-  return "access_token" in response &&
-    "refresh_token" in response;
+  return (
+    "access_token" in response &&
+    "refresh_token" in response
+  );
 }
 
 export function AuthProviderMB({
@@ -74,6 +75,8 @@ export function AuthProviderMB({
     EffectivePermissionMB[]
   >([]);
   const [isInitializing, setIsInitializing] = useState(true);
+
+  const initializationStartedMB = useRef(false);
 
   const clearAuthenticationMB = useCallback(() => {
     clearTokensMB();
@@ -107,6 +110,12 @@ export function AuthProviderMB({
   }, []);
 
   useEffect(() => {
+    if (initializationStartedMB.current) {
+      return;
+    }
+
+    initializationStartedMB.current = true;
+
     let isMountedMB = true;
 
     async function initializeAuthenticationMB() {
