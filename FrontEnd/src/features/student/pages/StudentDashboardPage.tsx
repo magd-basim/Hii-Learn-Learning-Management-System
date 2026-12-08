@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -23,33 +24,16 @@ import { handleApiErrorMB } from "../../../lib/axios";
 
 type DashboardDataMB = {
   learningOverview: StudentLearningOverviewMB[];
-  assignments: AssignmentMB[];
-  pendingSubmissions: SubmissionMB[];
+  pendingAssignments: AssignmentMB[];
   grades: GradeMB[];
   announcements: AnnouncementMB[];
   unreadNotifications: number;
 };
 
-function getUnreadCountMB(
-  response: {
-    unread_count?: number;
-    count?: number;
-    total?: number;
-  },
-) {
-  return (
-    response.unread_count ??
-    response.count ??
-    response.total ??
-    0
-  );
-}
-
 export default function StudentDashboardPageMB() {
   const [data, setData] = useState<DashboardDataMB>({
     learningOverview: [],
-    assignments: [],
-    pendingSubmissions: [],
+    pendingAssignments: [],
     grades: [],
     announcements: [],
     unreadNotifications: 0,
@@ -100,9 +84,11 @@ export default function StudentDashboardPageMB() {
           }),
         );
 
-        const assignments = courseResults.flatMap(
-          (result) => result.assignments,
-        );
+        const assignments = courseResults
+          .flatMap((result) => result.assignments)
+          .filter(
+            (assignment) => assignment.status === "published",
+          );
 
         const announcements = courseResults
           .flatMap((result) => result.announcements)
@@ -127,58 +113,47 @@ export default function StudentDashboardPageMB() {
           )
           .slice(0, 5);
 
-        const publishedAssignments = assignments.filter(
-          (assignment) => assignment.status === "published",
-        );
-
         const submissionResponses = await Promise.all(
-          publishedAssignments.map((assignment) =>
-            getMyAssignmentSubmissionsMB(assignment.id, 1, 100),
+          assignments.map((assignment) =>
+            getMyAssignmentSubmissionsMB(
+              assignment.id,
+              1,
+              100,
+            ),
           ),
         );
 
-        const allSubmissions = submissionResponses.flatMap(
-          (response) => response.items,
+        const pendingAssignments = assignments.filter(
+          (assignment, index) => {
+            const submissions =
+              submissionResponses[index].items;
+
+            if (submissions.length === 0) {
+              return true;
+            }
+
+            const latestSubmission = [...submissions].sort(
+              (first, second) =>
+                second.attempt_number - first.attempt_number,
+            )[0];
+
+            return latestSubmission.status === "returned";
+          },
         );
 
-        const pendingSubmissions = publishedAssignments
-          .filter((assignment) => {
-            const submissions = allSubmissions.filter(
-              (submission) =>
-                submission.assignment_id === assignment.id,
-            );
-
-            return (
-              submissions.length === 0 ||
-              submissions.every(
-                (submission) =>
-                  submission.status === "returned",
-              )
-            );
-          })
-          .map((assignment) => ({
-            id: 0,
-            assignment_id: assignment.id,
-            student_id: 0,
-            attempt_number: 0,
-            text_answer: null,
-            submitted_at: "",
-            is_late: false,
-            status: "submitted" as const,
-            created_at: "",
-            updated_at: "",
-          }));
+        const unreadNotifications =
+          notificationCount.unread_count ??
+          notificationCount.count ??
+          notificationCount.total ??
+          0;
 
         if (isMountedMB) {
           setData({
             learningOverview,
-            assignments: publishedAssignments,
-            pendingSubmissions,
+            pendingAssignments,
             grades,
             announcements,
-            unreadNotifications: getUnreadCountMB(
-              notificationCount,
-            ),
+            unreadNotifications,
           });
         }
       } catch (requestError) {
@@ -228,7 +203,7 @@ export default function StudentDashboardPageMB() {
 
         <article className="data-card">
           <h2>Pending assignments</h2>
-          <p>{data.pendingSubmissions.length}</p>
+          <p>{data.pendingAssignments.length}</p>
         </article>
 
         <article className="data-card">
@@ -283,44 +258,35 @@ export default function StudentDashboardPageMB() {
         </div>
       )}
 
-      <h2>Upcoming and pending assignments</h2>
+      <h2>Pending assignments</h2>
 
-      {data.pendingSubmissions.length === 0 ? (
+      {data.pendingAssignments.length === 0 ? (
         <p>No pending assignments found.</p>
       ) : (
         <div className="data-list">
-          {data.pendingSubmissions.map((item) => {
-            const assignment = data.assignments.find(
-              (candidate) =>
-                candidate.id === item.assignment_id,
-            );
+          {data.pendingAssignments.map((assignment) => (
+            <article
+              className="data-card"
+              key={assignment.id}
+            >
+              <h3>{assignment.title}</h3>
 
-            if (!assignment) return null;
+              <p>
+                Due date:{" "}
+                {assignment.due_date
+                  ? new Date(
+                      assignment.due_date,
+                    ).toLocaleString()
+                  : "No deadline"}
+              </p>
 
-            return (
-              <article
-                className="data-card"
-                key={assignment.id}
+              <Link
+                to={`/student/assignments/${assignment.id}`}
               >
-                <h3>{assignment.title}</h3>
-
-                <p>
-                  Due date:{" "}
-                  {assignment.due_date
-                    ? new Date(
-                        assignment.due_date,
-                      ).toLocaleString()
-                    : "No deadline"}
-                </p>
-
-                <Link
-                  to={`/student/assignments/${assignment.id}`}
-                >
-                  View assignment
-                </Link>
-              </article>
-            );
-          })}
+                View assignment
+              </Link>
+            </article>
+          ))}
         </div>
       )}
 
