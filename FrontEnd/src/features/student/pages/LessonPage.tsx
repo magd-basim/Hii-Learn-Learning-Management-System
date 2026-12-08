@@ -192,8 +192,10 @@ export default function LessonPageMB() {
     );
   }
 
+  const currentLessonId = lesson.id;
+
   const currentIndex = orderedLessons.findIndex(
-    (item) => item.id === lesson.id,
+    (item) => item.id === currentLessonId,
   );
 
   const previousLessonId =
@@ -239,7 +241,7 @@ export default function LessonPageMB() {
 
       const remainingProgress =
         current.lesson_progress.filter(
-          (item) => item.lesson_id !== lesson.id,
+          (item) => item.lesson_id !== currentLessonId,
         );
 
       return {
@@ -267,12 +269,12 @@ export default function LessonPageMB() {
       courseTitle={course.title}
       sections={sections}
       lessons={lessons}
-      currentLessonId={lesson.id}
+      currentLessonId={currentLessonId}
       completedLessonIds={
         completed
-          ? [...new Set([...completedLessonIds, lesson.id])]
+          ? [...new Set([...completedLessonIds, currentLessonId])]
           : completedLessonIds.filter(
-              (id) => id !== lesson.id,
+              (id) => id !== currentLessonId,
             )
       }
       progressPercentage={progress.progress_percentage}
@@ -283,7 +285,7 @@ export default function LessonPageMB() {
 
       <div className="ui-card">
         <LessonCompletionButtonMB
-          lessonId={lesson.id}
+          lessonId={currentLessonId}
           isCompleted={completed}
           onCompletionChange={handleCompletionChangeMB}
         />
