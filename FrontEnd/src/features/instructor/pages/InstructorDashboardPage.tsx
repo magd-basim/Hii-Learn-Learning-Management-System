@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { CourseMB } from "../../courses/types/courseTypes";
+
 import type {
   AssignmentMB,
   SubmissionMB,
@@ -14,8 +15,17 @@ import {
   getAssignmentSubmissionsMB,
 } from "../api/instructorApi";
 
-import apiClientMB from "../../../lib/axios";
-import { handleApiErrorMB } from "../../../lib/axios";
+import {
+  getCurrentUserPermissionsMB,
+} from "../../auth/api/authApi";
+
+import {
+  useAuthMB,
+} from "../../auth/context/AuthContext";
+
+import apiClientMB, {
+  handleApiErrorMB,
+} from "../../../lib/axios";
 
 type StudentListResponseMB = {
   items: unknown[];
@@ -30,9 +40,15 @@ type InstructorCourseSummaryMB = {
   studentTotal: number;
   assignments: AssignmentMB[];
   submissions: SubmissionMB[];
+  permissions: string[];
 };
 
 export default function InstructorDashboardPageMB() {
+  const { hasPermissionMB } = useAuthMB();
+
+  const canCreateCourseMB =
+    hasPermissionMB("course.create");
+
   const [courseSummaries, setCourseSummaries] = useState<
     InstructorCourseSummaryMB[]
   >([]);
@@ -48,36 +64,65 @@ export default function InstructorDashboardPageMB() {
       setError("");
 
       try {
-        const courseResponse = await getInstructorCoursesMB();
+        const courseResponse =
+          await getInstructorCoursesMB();
 
         const summaries = await Promise.all(
           courseResponse.items.map(async (course) => {
+            const permissions =
+              await getCurrentUserPermissionsMB(
+                "course",
+                course.id,
+              );
+
+            const permissionCodes = permissions.map(
+              (item) => item.code,
+            );
+
+            const canReadAssignments =
+              permissionCodes.includes("assignment.read");
+
+            const canReadStudents =
+              permissionCodes.includes("enrollment.read");
+
+            const canReadSubmissions =
+              permissionCodes.includes("submission.read");
+
             const [
               assignmentResponse,
               studentResponse,
             ] = await Promise.all([
-              getCourseAssignmentsMB(course.id, 1, 100),
+              canReadAssignments
+                ? getCourseAssignmentsMB(course.id, 1, 100)
+                : Promise.resolve({
+                    items: [] as AssignmentMB[],
+                  }),
 
-              apiClientMB.get<StudentListResponseMB>(
-                `/courses/${course.id}/students`,
-                {
-                  params: {
-                    page: 1,
-                    page_size: 1,
-                  },
-                },
-              ),
+              canReadStudents
+                ? apiClientMB.get<StudentListResponseMB>(
+                    `/courses/${course.id}/students`,
+                    {
+                      params: {
+                        page: 1,
+                        page_size: 1,
+                      },
+                    },
+                  )
+                : Promise.resolve(null),
             ]);
 
-            const submissionResponses = await Promise.all(
-              assignmentResponse.items.map((assignment) =>
-                getAssignmentSubmissionsMB(
-                  assignment.id,
-                  1,
-                  100,
-                ),
-              ),
-            );
+            const submissionResponses =
+              canReadSubmissions
+                ? await Promise.all(
+                    assignmentResponse.items.map((assignment) =>
+                      getAssignmentSubmissionsMB(
+                        assignment.id,
+                        1,
+                        100,
+                      ),
+                    ),
+                  )
+                : [];
 
             const submissions = submissionResponses.flatMap(
               (response) => response.items,
@@ -85,9 +130,11 @@ export default function InstructorDashboardPageMB() {
 
             return {
               course,
-              studentTotal: studentResponse.data.total,
+              studentTotal:
+                studentResponse?.data.total ?? 0,
               assignments: assignmentResponse.items,
               submissions,
+              permissions: permissionCodes,
             };
           }),
         );
@@ -125,7 +172,7 @@ export default function InstructorDashboardPageMB() {
     (summary) => summary.submissions,
   );
 
-  const totalStudents = courseSummaries.reduce(
+  const totalCourseEnrollments = courseSummaries.reduce(
     (total, summary) => total + summary.studentTotal,
     0,
   );
@@ -149,17 +196,34 @@ export default function InstructorDashboardPageMB() {
     )
     .slice(0, 5);
 
+  function canReviewSubmissionMB(
+    submission: SubmissionMB,
+  ) {
+    return courseSummaries.some(
+      (summary) =>
+        summary.permissions.includes("submission.grade") &&
+        summary.assignments.some(
+          (assignment) =>
+            assignment.id === submission.assignment_id,
+        ),
+    );
+  }
+
   return (
     <section className="page-section">
       <header className="page-header">
         <div>
           <h1>Instructor Dashboard</h1>
-          <p>Overview of your courses and learning activities.</p>
+          <p>
+            Overview of your courses and learning activities.
+          </p>
         </div>
 
-        <Link to="/instructor/courses/create">
-          Create course
-        </Link>
+        {canCreateCourseMB && (
+          <Link to="/instructor/courses/create">
+            Create course
+          </Link>
+        )}
       </header>
 
       {error && (
@@ -173,8 +237,8 @@ export default function InstructorDashboardPageMB() {
         </article>
 
         <article className="data-card">
-          <h2>Total students</h2>
-          <p>{totalStudents}</p>
+          <h2>Total course enrollments</h2>
+          <p>{totalCourseEnrollments}</p>
         </article>
 
         <article className="data-card">
@@ -194,65 +258,79 @@ export default function InstructorDashboardPageMB() {
         <p>No assigned courses were returned.</p>
       ) : (
         <div className="course-grid">
-          {courseSummaries.map((summary) => (
-            <article
-              className="course-card"
-              key={summary.course.id}
-            >
-              <h3>{summary.course.title}</h3>
+          {courseSummaries.map((summary) => {
+            const permissions = summary.permissions;
 
-              <p>
-                Students: {summary.studentTotal}
-              </p>
+            return (
+              <article
+                className="course-card"
+                key={summary.course.id}
+              >
+                <h3>{summary.course.title}</h3>
 
-              <p>
-                Assignments: {summary.assignments.length}
-              </p>
+                <p>
+                  Course enrollments: {summary.studentTotal}
+                </p>
 
-              <p>
-                Pending submissions:{" "}
-                {
-                  summary.submissions.filter(
-                    (submission) =>
-                      submission.status === "submitted" ||
-                      submission.status === "under_review",
-                  ).length
-                }
-              </p>
+                <p>
+                  Assignments: {summary.assignments.length}
+                </p>
 
-              <div className="form-actions">
-                <Link
-                  to={`/instructor/courses/${summary.course.id}/edit`}
-                >
-                  Edit course
-                </Link>
+                <p>
+                  Pending submissions:{" "}
+                  {
+                    summary.submissions.filter(
+                      (submission) =>
+                        submission.status === "submitted" ||
+                        submission.status === "under_review",
+                    ).length
+                  }
+                </p>
 
-                <Link
-                  to={`/instructor/courses/${summary.course.id}/content`}
-                >
-                  Manage content
-                </Link>
+                <div className="form-actions">
+                  {permissions.includes("course.update") && (
+                    <>
+                      <Link
+                        to={`/instructor/courses/${summary.course.id}/edit`}
+                      >
+                        Edit course
+                      </Link>
 
-                <Link
-                  to={`/instructor/courses/${summary.course.id}/students`}
-                >
-                  Students
-                </Link>
+                      <Link
+                        to={`/instructor/courses/${summary.course.id}/content`}
+                      >
+                        Manage content
+                      </Link>
+                    </>
+                  )}
 
-                <Link
-                  to={`/instructor/courses/${summary.course.id}/assignments`}
-                >
-                  Assignments
-                </Link>
+                  {permissions.includes("enrollment.read") && (
+                    <Link
+                      to={`/instructor/courses/${summary.course.id}/students`}
+                    >
+                      Students
+                    </Link>
+                  )}
 
-                <Link
-                  to={`/instructor/courses/${summary.course.id}/progress`}
-                >
-                  Student progress
-                </Link>
-              </div>
-            </article>
-          ))}
+                  {permissions.includes("assignment.read") && (
+                    <Link
+                      to={`/instructor/courses/${summary.course.id}/assignments`}
+                    >
+                      Assignments
+                    </Link>
+                  )}
+
+                  {permissions.includes("course.read") && (
+                    <Link
+                      to={`/instructor/courses/${summary.course.id}/progress`}
+                    >
+                      Student progress
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -273,11 +351,13 @@ export default function InstructorDashboardPageMB() {
               <p>Assignment ID: {submission.assignment_id}</p>
               <p>Status: {submission.status}</p>
 
-              <Link
-                to={`/instructor/submissions/${submission.id}/grade`}
-              >
-                Review submission
-              </Link>
+              {canReviewSubmissionMB(submission) && (
+                <Link
+                  to={`/instructor/submissions/${submission.id}/grade`}
+                >
+                  Review submission
+                </Link>
+              )}
             </article>
           ))}
         </div>
@@ -295,8 +375,10 @@ export default function InstructorDashboardPageMB() {
               key={submission.id}
             >
               <h3>Submission #{submission.id}</h3>
+
               <p>Student ID: {submission.student_id}</p>
               <p>Assignment ID: {submission.assignment_id}</p>
+
               <p>
                 Updated:{" "}
                 {new Date(

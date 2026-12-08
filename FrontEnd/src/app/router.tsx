@@ -1,9 +1,5 @@
-
-import {
-  createBrowserRouter,
-  Navigate,
-  type ReactNode,
-} from "react-router-dom";
+import type { ReactNode } from "react";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import PublicLayoutMB from "../components/layout/PublicLayout";
 import AdminLayoutMB from "../components/layout/AdminLayout";

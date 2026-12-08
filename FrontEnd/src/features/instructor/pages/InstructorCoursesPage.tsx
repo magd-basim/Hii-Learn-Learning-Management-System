@@ -1,11 +1,37 @@
 import { useEffect, useState } from "react";
-import type { CourseMB } from "../../courses/types/courseTypes";
-import { getInstructorCoursesMB } from "../api/instructorApi";
-import { handleApiErrorMB } from "../../../lib/axios";
 import { Link } from "react-router-dom";
 
+import type { CourseMB } from "../../courses/types/courseTypes";
+
+import {
+  getInstructorCoursesMB,
+} from "../api/instructorApi";
+
+import {
+  getCurrentUserPermissionsMB,
+} from "../../auth/api/authApi";
+
+import {
+  useAuthMB,
+} from "../../auth/context/AuthContext";
+
+import { handleApiErrorMB } from "../../../lib/axios";
+
+type InstructorCourseItemMB = {
+  course: CourseMB;
+  permissions: string[];
+};
+
 export default function InstructorCoursesPageMB() {
-  const [courses, setCourses] = useState<CourseMB[]>([]);
+  const { hasPermissionMB } = useAuthMB();
+
+  const canCreateCourseMB =
+    hasPermissionMB("course.create");
+
+  const [courses, setCourses] = useState<
+    InstructorCourseItemMB[]
+  >([]);
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -13,11 +39,31 @@ export default function InstructorCoursesPageMB() {
     let isMountedMB = true;
 
     async function loadCoursesMB() {
+      setIsLoading(true);
+      setError("");
+
       try {
         const result = await getInstructorCoursesMB();
 
+        const courseItems = await Promise.all(
+          result.items.map(async (course) => {
+            const permissionItems =
+              await getCurrentUserPermissionsMB(
+                "course",
+                course.id,
+              );
+
+            return {
+              course,
+              permissions: permissionItems.map(
+                (item) => item.code,
+              ),
+            };
+          }),
+        );
+
         if (isMountedMB) {
-          setCourses(result.items);
+          setCourses(courseItems);
         }
       } catch (requestError) {
         if (isMountedMB) {
@@ -37,7 +83,9 @@ export default function InstructorCoursesPageMB() {
     };
   }, []);
 
-  if (isLoading) return <p>Loading your courses...</p>;
+  if (isLoading) {
+    return <p>Loading your courses...</p>;
+  }
 
   return (
     <section className="page-section">
@@ -47,43 +95,77 @@ export default function InstructorCoursesPageMB() {
           <p>Courses available to your account.</p>
         </div>
 
-        <Link to="/instructor/courses/create">
-          Create course
-        </Link>
+        {canCreateCourseMB && (
+          <Link to="/instructor/courses/create">
+            Create course
+          </Link>
+        )}
       </header>
 
-      {error && <p className="form-error">{error}</p>}
+      {error && (
+        <p className="form-error">{error}</p>
+      )}
 
-      {courses.length === 0 ? (
+      {!error && courses.length === 0 ? (
         <p>No courses were returned for this account.</p>
       ) : (
         <div className="course-grid">
-          {courses.map((course) => (
-            <article className="course-card" key={course.id}>
+          {courses.map(({ course, permissions }) => (
+            <article
+              className="course-card"
+              key={course.id}
+            >
               <h2>{course.title}</h2>
-              <p>{course.short_description ?? course.description}</p>
+
+              <p>
+                {course.short_description ??
+                  course.description}
+              </p>
+
               <p>Status: {course.status}</p>
               <p>Visibility: {course.visibility}</p>
 
-              <Link to={`/instructor/courses/${course.id}/edit`}>
-                Edit course
-              </Link>
+              <div className="form-actions">
+                {permissions.includes("course.update") && (
+                  <>
+                    <Link
+                      to={`/instructor/courses/${course.id}/edit`}
+                    >
+                      Edit course
+                    </Link>
 
-              <Link to={`/instructor/courses/${course.id}/content`}>
-                Manage content
-              </Link>
+                    <Link
+                      to={`/instructor/courses/${course.id}/content`}
+                    >
+                      Manage content
+                    </Link>
+                  </>
+                )}
 
-              <Link to={`/instructor/courses/${course.id}/students`}>
-                Students
-              </Link>
+                {permissions.includes("enrollment.read") && (
+                  <Link
+                    to={`/instructor/courses/${course.id}/students`}
+                  >
+                    Students
+                  </Link>
+                )}
 
-              <Link to={`/instructor/courses/${course.id}/assignments`}>
-                Assignments
-              </Link>
+                {permissions.includes("assignment.read") && (
+                  <Link
+                    to={`/instructor/courses/${course.id}/assignments`}
+                  >
+                    Assignments
+                  </Link>
+                )}
 
-              <Link to={`/instructor/courses/${course.id}/progress`}>
-                Student progress
-              </Link>
+                {permissions.includes("course.read") && (
+                  <Link
+                    to={`/instructor/courses/${course.id}/progress`}
+                  >
+                    Student progress
+                  </Link>
+                )}
+              </div>
             </article>
           ))}
         </div>
