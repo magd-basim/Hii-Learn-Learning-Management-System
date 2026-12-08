@@ -12,10 +12,15 @@ import type {
   EffectivePermissionMB,
 } from "../../auth/types/authTypes";
 
+type RegisteredUserResponseMB = Pick<
+  UserMB,
+  "id" | "username" | "email" | "first_name" | "last_name"
+>;
+
 export async function registerUserMB(
   data: RegisterRequestMB,
 ) {
-  const response = await apiClientMB.post<UserMB>(
+  const response = await apiClientMB.post<RegisteredUserResponseMB>(
     "/auth/register",
     data,
   );
@@ -77,6 +82,7 @@ export async function logoutAllUserSessionsMB() {
 
 export async function getCurrentUserMB() {
   const response = await apiClientMB.get<UserMB>("/users/me");
+
   return response.data;
 }
 

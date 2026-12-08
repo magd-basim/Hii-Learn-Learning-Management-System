@@ -13,11 +13,17 @@ import {
 } from "../../courses/api/courseApi";
 
 import {
+  getCurrentUserPermissionsMB,
+} from "../../auth/api/authApi";
+
+import {
   createCourseSectionMB,
   createLessonMB,
   deleteCourseSectionMB,
   deleteLessonMB,
+  updateCourseSectionMB,
   publishLessonMB,
+  unpublishLessonMB,
   reorderCourseSectionsMB,
   reorderLessonsMB,
 } from "../api/instructorApi";
@@ -33,33 +39,66 @@ export default function CourseContentManagementPageMB() {
   const { courseId } = useParams<{ courseId: string }>();
 
   const [sections, setSections] = useState<SectionContentMB[]>([]);
+  const [coursePermissions, setCoursePermissions] = useState<string[]>([]);
+
   const [sectionTitle, setSectionTitle] = useState("");
   const [sectionDescription, setSectionDescription] = useState("");
+
   const [selectedSectionId, setSelectedSectionId] = useState("");
+
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonContent, setLessonContent] = useState("");
+
   const [lessonType, setLessonType] = useState<
     "text" | "video" | "external"
   >("text");
+
   const [videoUrl, setVideoUrl] = useState("");
   const [duration, setDuration] = useState("0");
   const [isPreview, setIsPreview] = useState(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  function hasCoursePermissionMB(permission: string): boolean {
+    return coursePermissions.includes(permission);
+  }
+
   async function loadContentMB() {
-    if (!courseId) return;
+    if (!courseId) {
+      setError("Course ID is missing.");
+      setIsLoading(false);
+      return;
+    }
+
+    const normalizedCourseId = Number(courseId);
+
+    if (
+      !Number.isInteger(normalizedCourseId) ||
+      normalizedCourseId <= 0
+    ) {
+      setError("Invalid course ID.");
+      setIsLoading(false);
+      return;
+    }
 
     setIsLoading(true);
     setError("");
 
     try {
-      const sectionItems = await getCourseSectionsMB(
-        Number(courseId),
-      );
+      const [
+        sectionItems,
+        permissionItems,
+      ] = await Promise.all([
+        getCourseSectionsMB(normalizedCourseId),
+        getCurrentUserPermissionsMB(
+          "course",
+          normalizedCourseId,
+        ),
+      ]);
 
       const contentItems = await Promise.all(
         sectionItems.map(async (section) => ({
@@ -69,6 +108,23 @@ export default function CourseContentManagementPageMB() {
       );
 
       setSections(contentItems);
+
+      setCoursePermissions(
+        permissionItems.map((item) => item.code),
+      );
+
+      const hasSelectedSection = contentItems.some(
+        (item) =>
+          String(item.section.id) === selectedSectionId,
+      );
+
+      if (!hasSelectedSection) {
+        setSelectedSectionId(
+          contentItems.length > 0
+            ? String(contentItems[0].section.id)
+            : "",
+        );
+      }
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -93,13 +149,15 @@ export default function CourseContentManagementPageMB() {
 
     try {
       await createCourseSectionMB(Number(courseId), {
-        title: sectionTitle,
-        description: sectionDescription || null,
+        title: sectionTitle.trim(),
+        description: sectionDescription.trim() || null,
       });
 
       setSectionTitle("");
       setSectionDescription("");
+
       setMessage("Section created successfully.");
+
       await loadContentMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -113,8 +171,31 @@ export default function CourseContentManagementPageMB() {
   ) {
     event.preventDefault();
 
+    if (!hasCoursePermissionMB("lesson.create")) {
+      setError("You do not have permission to create lessons.");
+      return;
+    }
+
     if (!selectedSectionId) {
       setError("Select a section before creating a lesson.");
+      return;
+    }
+
+    if (
+      (lessonType === "video" || lessonType === "external") &&
+      !videoUrl.trim()
+    ) {
+      setError("Video and external lessons require a URL.");
+      return;
+    }
+
+    const normalizedDuration = Number(duration);
+
+    if (
+      !Number.isInteger(normalizedDuration) ||
+      normalizedDuration < 0
+    ) {
+      setError("Lesson duration must be a non-negative integer.");
       return;
     }
 
@@ -124,11 +205,11 @@ export default function CourseContentManagementPageMB() {
 
     try {
       await createLessonMB(Number(selectedSectionId), {
-        title: lessonTitle,
-        content: lessonContent || null,
+        title: lessonTitle.trim(),
+        content: lessonContent.trim() || null,
         content_type: lessonType,
-        video_url: videoUrl || null,
-        duration_minutes: Number(duration),
+        video_url: videoUrl.trim() || null,
+        duration_minutes: normalizedDuration,
         is_preview: isPreview,
       });
 
@@ -137,7 +218,9 @@ export default function CourseContentManagementPageMB() {
       setVideoUrl("");
       setDuration("0");
       setIsPreview(false);
+
       setMessage("Lesson created successfully.");
+
       await loadContentMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -147,42 +230,177 @@ export default function CourseContentManagementPageMB() {
   }
 
   async function handleDeleteSectionMB(sectionId: number) {
-    if (!window.confirm("Delete this section and its content?")) {
+    const targetSection = sections.find(
+      (item) => item.section.id === sectionId,
+    );
+
+    if (!targetSection) return;
+
+    if (targetSection.lessons.length > 0) {
+      setError(
+        "Delete all lessons in this section before deleting the section.",
+      );
       return;
     }
 
+    if (!window.confirm("Delete this empty section?")) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
     try {
       await deleteCourseSectionMB(sectionId);
+
+      if (selectedSectionId === String(sectionId)) {
+        setSelectedSectionId("");
+      }
+
       setMessage("Section deleted.");
+
       await loadContentMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function handleDeleteLessonMB(lessonId: number) {
+    if (!hasCoursePermissionMB("lesson.delete")) {
+      setError("You do not have permission to delete lessons.");
+      return;
+    }
+
     if (!window.confirm("Delete this lesson?")) return;
+
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
 
     try {
       await deleteLessonMB(lessonId);
+
       setMessage("Lesson deleted.");
+
       await loadContentMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handlePublishSectionMB(
+    section: CourseSectionMB,
+  ) {
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      await updateCourseSectionMB(section.id, {
+        is_published: !section.is_published,
+      });
+
+      setMessage(
+        section.is_published
+          ? "Section unpublished."
+          : "Section published.",
+      );
+
+      await loadContentMB();
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function handlePublishLessonMB(lessonId: number) {
+    if (!hasCoursePermissionMB("course.publish")) {
+      setError("You do not have permission to publish lessons.");
+      return;
+    }
+
+    const targetSection = sections.find(
+      (item) =>
+        item.lessons.some((lesson) => lesson.id === lessonId),
+    );
+
+    const targetLesson = targetSection?.lessons.find(
+      (lesson) => lesson.id === lessonId,
+    );
+
+    if (!targetSection || !targetLesson) return;
+
+    if (!targetSection.section.is_published) {
+      setError("Publish the section before publishing its lessons.");
+      return;
+    }
+
+    if (
+      targetLesson.content_type === "text" &&
+      !targetLesson.content?.trim()
+    ) {
+      setError("Text lessons require lesson content.");
+      return;
+    }
+
+    if (
+      ["video", "external"].includes(targetLesson.content_type) &&
+      !targetLesson.video_url
+    ) {
+      setError("Video and external lessons require a URL.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
     try {
       await publishLessonMB(lessonId);
+
       setMessage("Lesson published.");
+
       await loadContentMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
-  async function moveSectionMB(index: number, direction: -1 | 1) {
+  async function handleUnpublishLessonMB(lessonId: number) {
+    if (!hasCoursePermissionMB("course.publish")) {
+      setError("You do not have permission to unpublish lessons.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      await unpublishLessonMB(lessonId);
+
+      setMessage("Lesson unpublished.");
+
+      await loadContentMB();
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function moveSectionMB(
+    index: number,
+    direction: -1 | 1,
+  ) {
     if (!courseId) return;
 
     const nextIndex = index + direction;
@@ -190,7 +408,9 @@ export default function CourseContentManagementPageMB() {
     if (nextIndex < 0 || nextIndex >= sections.length) return;
 
     const reorderedSections = [...sections];
+
     const [movedSection] = reorderedSections.splice(index, 1);
+
     reorderedSections.splice(nextIndex, 0, movedSection);
 
     setSections(reorderedSections);
@@ -211,6 +431,11 @@ export default function CourseContentManagementPageMB() {
     index: number,
     direction: -1 | 1,
   ) {
+    if (!hasCoursePermissionMB("lesson.update")) {
+      setError("You do not have permission to reorder lessons.");
+      return;
+    }
+
     const sectionIndex = sections.findIndex(
       (item) => item.section.id === sectionId,
     );
@@ -218,6 +443,7 @@ export default function CourseContentManagementPageMB() {
     if (sectionIndex < 0) return;
 
     const currentSection = sections[sectionIndex];
+
     const nextIndex = index + direction;
 
     if (
@@ -228,10 +454,13 @@ export default function CourseContentManagementPageMB() {
     }
 
     const reorderedLessons = [...currentSection.lessons];
+
     const [movedLesson] = reorderedLessons.splice(index, 1);
+
     reorderedLessons.splice(nextIndex, 0, movedLesson);
 
     const nextSections = [...sections];
+
     nextSections[sectionIndex] = {
       ...currentSection,
       lessons: reorderedLessons,
@@ -250,7 +479,9 @@ export default function CourseContentManagementPageMB() {
     }
   }
 
-  if (isLoading) return <p>Loading course content...</p>;
+  if (isLoading) {
+    return <p>Loading course content...</p>;
+  }
 
   return (
     <section className="page-section">
@@ -259,19 +490,26 @@ export default function CourseContentManagementPageMB() {
       {error && <p className="form-error">{error}</p>}
       {message && <p className="form-success">{message}</p>}
 
-      <form className="data-form" onSubmit={handleCreateSectionMB}>
+      <form
+        className="data-form"
+        onSubmit={handleCreateSectionMB}
+      >
         <h2>Create section</h2>
 
         <label>Section title</label>
+
         <input
           value={sectionTitle}
-          onChange={(event) => setSectionTitle(event.target.value)}
+          onChange={(event) =>
+            setSectionTitle(event.target.value)
+          }
           minLength={2}
           maxLength={200}
           required
         />
 
         <label>Description</label>
+
         <textarea
           value={sectionDescription}
           onChange={(event) =>
@@ -284,174 +522,272 @@ export default function CourseContentManagementPageMB() {
         </button>
       </form>
 
-      <form className="data-form" onSubmit={handleCreateLessonMB}>
-        <h2>Create lesson</h2>
-
-        <label>Section</label>
-        <select
-          value={selectedSectionId}
-          onChange={(event) =>
-            setSelectedSectionId(event.target.value)
-          }
-          required
+      {hasCoursePermissionMB("lesson.create") && (
+        <form
+          className="data-form"
+          onSubmit={handleCreateLessonMB}
         >
-          <option value="">Select section</option>
-          {sections.map(({ section }) => (
-            <option key={section.id} value={section.id}>
-              {section.title}
-            </option>
-          ))}
-        </select>
+          <h2>Create lesson</h2>
 
-        <label>Lesson title</label>
-        <input
-          value={lessonTitle}
-          onChange={(event) => setLessonTitle(event.target.value)}
-          minLength={2}
-          maxLength={200}
-          required
-        />
+          <label>Section</label>
 
-        <label>Content type</label>
-        <select
-          value={lessonType}
-          onChange={(event) =>
-            setLessonType(
-              event.target.value as "text" | "video" | "external",
-            )
-          }
-        >
-          <option value="text">Text</option>
-          <option value="video">Video</option>
-          <option value="external">External</option>
-        </select>
+          <select
+            value={selectedSectionId}
+            onChange={(event) =>
+              setSelectedSectionId(event.target.value)
+            }
+            required
+          >
+            <option value="">Select section</option>
 
-        <label>Content</label>
-        <textarea
-          value={lessonContent}
-          onChange={(event) => setLessonContent(event.target.value)}
-        />
+            {sections.map(({ section }) => (
+              <option key={section.id} value={section.id}>
+                {section.title}
+              </option>
+            ))}
+          </select>
 
-        <label>Video URL</label>
-        <input
-          type="url"
-          value={videoUrl}
-          onChange={(event) => setVideoUrl(event.target.value)}
-        />
+          <label>Lesson title</label>
 
-        <label>Duration in minutes</label>
-        <input
-          type="number"
-          min="0"
-          value={duration}
-          onChange={(event) => setDuration(event.target.value)}
-        />
-
-        <label>
           <input
-            type="checkbox"
-            checked={isPreview}
-            onChange={(event) => setIsPreview(event.target.checked)}
+            value={lessonTitle}
+            onChange={(event) =>
+              setLessonTitle(event.target.value)
+            }
+            minLength={2}
+            maxLength={200}
+            required
           />
-          Allow preview
-        </label>
 
-        <button type="submit" disabled={isSubmitting}>
-          Create lesson
-        </button>
-      </form>
+          <label>Content type</label>
+
+          <select
+            value={lessonType}
+            onChange={(event) =>
+              setLessonType(
+                event.target.value as "text" | "video" | "external",
+              )
+            }
+          >
+            <option value="text">Text</option>
+            <option value="video">Video</option>
+            <option value="external">External</option>
+          </select>
+
+          <label>Content</label>
+
+          <textarea
+            value={lessonContent}
+            onChange={(event) =>
+              setLessonContent(event.target.value)
+            }
+          />
+
+          {lessonType !== "text" && (
+            <>
+              <label>Video or external URL</label>
+
+              <input
+                type="url"
+                value={videoUrl}
+                onChange={(event) =>
+                  setVideoUrl(event.target.value)
+                }
+                required
+              />
+            </>
+          )}
+
+          <label>Duration in minutes</label>
+
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={duration}
+            onChange={(event) =>
+              setDuration(event.target.value)
+            }
+          />
+
+          <label>
+            <input
+              type="checkbox"
+              checked={isPreview}
+              onChange={(event) =>
+                setIsPreview(event.target.checked)
+              }
+            />
+            Allow preview
+          </label>
+
+          <button type="submit" disabled={isSubmitting}>
+            Create lesson
+          </button>
+        </form>
+      )}
 
       <h2>Sections and lessons</h2>
 
-      {sections.map(({ section, lessons }, sectionIndex) => (
-        <article className="data-card" key={section.id}>
-          <h3>{section.position + 1}. {section.title}</h3>
-          <p>{section.description}</p>
+      {sections.length === 0 ? (
+        <p>No sections have been created.</p>
+      ) : (
+        sections.map(({ section, lessons }, sectionIndex) => (
+          <article className="data-card" key={section.id}>
+            <h3>
+              {section.position}. {section.title}
+            </h3>
 
-          <div className="form-actions">
-            <button
-              type="button"
-              disabled={sectionIndex === 0}
-              onClick={() => void moveSectionMB(sectionIndex, -1)}
-            >
-              Move up
-            </button>
+            <p>{section.description}</p>
 
-            <button
-              type="button"
-              disabled={sectionIndex === sections.length - 1}
-              onClick={() => void moveSectionMB(sectionIndex, 1)}
-            >
-              Move down
-            </button>
+            <p>
+              Section status:{" "}
+              {section.is_published ? "Published" : "Draft"}
+            </p>
 
-            <button
-              type="button"
-              onClick={() =>
-                void handleDeleteSectionMB(section.id)
-              }
-            >
-              Delete section
-            </button>
-          </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                disabled={sectionIndex === 0 || isSubmitting}
+                onClick={() =>
+                  void moveSectionMB(sectionIndex, -1)
+                }
+              >
+                Move up
+              </button>
 
-          <ol>
-            {lessons.map((lesson, lessonIndex) => (
-              <li key={lesson.id}>
-                <strong>{lesson.title}</strong>
-                {" — "}
-                {lesson.content_type}
-                {" — "}
-                {lesson.duration_minutes} minutes
-                {" — "}
-                {lesson.is_published ? "Published" : "Draft"}
+              <button
+                type="button"
+                disabled={
+                  sectionIndex === sections.length - 1 ||
+                  isSubmitting
+                }
+                onClick={() =>
+                  void moveSectionMB(sectionIndex, 1)
+                }
+              >
+                Move down
+              </button>
 
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    disabled={lessonIndex === 0}
-                    onClick={() =>
-                      void moveLessonMB(section.id, lessonIndex, -1)
-                    }
-                  >
-                    Move up
-                  </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() =>
+                  void handlePublishSectionMB(section)
+                }
+              >
+                {section.is_published
+                  ? "Unpublish section"
+                  : "Publish section"}
+              </button>
 
-                  <button
-                    type="button"
-                    disabled={lessonIndex === lessons.length - 1}
-                    onClick={() =>
-                      void moveLessonMB(section.id, lessonIndex, 1)
-                    }
-                  >
-                    Move down
-                  </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() =>
+                  void handleDeleteSectionMB(section.id)
+                }
+              >
+                Delete section
+              </button>
+            </div>
 
-                  {!lesson.is_published && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handlePublishLessonMB(lesson.id)
-                      }
-                    >
-                      Publish
-                    </button>
-                  )}
+            {lessons.length === 0 ? (
+              <p>No lessons in this section.</p>
+            ) : (
+              <ol>
+                {lessons.map((lesson, lessonIndex) => (
+                  <li key={lesson.id}>
+                    <strong>{lesson.title}</strong>
+                    {" — "}
+                    {lesson.content_type}
+                    {" — "}
+                    {lesson.duration_minutes} minutes
+                    {" — "}
+                    {lesson.is_published ? "Published" : "Draft"}
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleDeleteLessonMB(lesson.id)
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </article>
-      ))}
+                    <div className="form-actions">
+                      {hasCoursePermissionMB("lesson.update") && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={
+                              lessonIndex === 0 || isSubmitting
+                            }
+                            onClick={() =>
+                              void moveLessonMB(
+                                section.id,
+                                lessonIndex,
+                                -1,
+                              )
+                            }
+                          >
+                            Move up
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={
+                              lessonIndex === lessons.length - 1 ||
+                              isSubmitting
+                            }
+                            onClick={() =>
+                              void moveLessonMB(
+                                section.id,
+                                lessonIndex,
+                                1,
+                              )
+                            }
+                          >
+                            Move down
+                          </button>
+                        </>
+                      )}
+
+                      {hasCoursePermissionMB("course.publish") &&
+                        (lesson.is_published ? (
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() =>
+                              void handleUnpublishLessonMB(lesson.id)
+                            }
+                          >
+                            Unpublish
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={
+                              !section.is_published || isSubmitting
+                            }
+                            onClick={() =>
+                              void handlePublishLessonMB(lesson.id)
+                            }
+                          >
+                            Publish
+                          </button>
+                        ))}
+
+                      {hasCoursePermissionMB("lesson.delete") && (
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() =>
+                            void handleDeleteLessonMB(lesson.id)
+                          }
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </article>
+        ))
+      )}
     </section>
   );
 }

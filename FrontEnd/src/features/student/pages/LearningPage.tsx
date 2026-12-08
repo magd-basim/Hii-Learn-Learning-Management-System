@@ -1,7 +1,8 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import apiClientMB, {
+import {
   handleApiErrorMB,
 } from "../../../lib/axios";
 
@@ -30,6 +31,7 @@ export default function LearningPageMB() {
   const [course, setCourse] = useState<CourseMB | null>(null);
   const [sections, setSections] = useState<CourseSectionMB[]>([]);
   const [lessons, setLessons] = useState<LessonMB[]>([]);
+
   const [progress, setProgress] =
     useState<StudentLearningOverviewMB | null>(null);
 
@@ -37,8 +39,14 @@ export default function LearningPageMB() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let isMountedMB = true;
+
     async function loadLearningContentMB() {
-      if (!courseId || !Number.isInteger(Number(courseId))) {
+      if (
+        !courseId ||
+        !Number.isInteger(Number(courseId)) ||
+        Number(courseId) <= 0
+      ) {
         setError("Invalid course identifier.");
         setLoading(false);
         return;
@@ -66,30 +74,52 @@ export default function LearningPageMB() {
           ),
         );
 
+        if (!isMountedMB) return;
+
         setCourse(courseResponse);
         setSections(sectionsResponse);
         setLessons(lessonResponses.flat());
         setProgress(progressResponse);
       } catch (requestError) {
-        setError(handleApiErrorMB(requestError));
+        if (isMountedMB) {
+          setError(handleApiErrorMB(requestError));
+        }
       } finally {
-        setLoading(false);
+        if (isMountedMB) {
+          setLoading(false);
+        }
       }
     }
 
-    loadLearningContentMB();
+    void loadLearningContentMB();
+
+    return () => {
+      isMountedMB = false;
+    };
   }, [courseId]);
 
   if (loading) {
-    return <div className="page-loading">Loading course content...</div>;
+    return (
+      <div className="page-loading">
+        Loading course content...
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="error-state">{error}</div>;
+    return (
+      <div className="error-state">
+        {error}
+      </div>
+    );
   }
 
   if (!course) {
-    return <div className="empty-state">Course not found.</div>;
+    return (
+      <div className="empty-state">
+        Course not found.
+      </div>
+    );
   }
 
   const completedLessonIds =
@@ -105,7 +135,8 @@ export default function LearningPageMB() {
     : null;
 
   const firstAvailableLesson = [...lessons].sort(
-    (first, second) => first.position - second.position,
+    (first, second) =>
+      first.position - second.position,
   )[0];
 
   const continueLesson =
@@ -118,11 +149,16 @@ export default function LearningPageMB() {
       sections={sections}
       lessons={lessons}
       completedLessonIds={completedLessonIds}
-      progressPercentage={progress?.progress_percentage ?? 0}
+      progressPercentage={
+        progress?.progress_percentage ?? 0
+      }
     >
       <section className="ui-card">
         <h1>{course.title}</h1>
-        <p>{course.short_description || course.description}</p>
+
+        <p>
+          {course.short_description || course.description}
+        </p>
 
         {continueLesson ? (
           <Link
