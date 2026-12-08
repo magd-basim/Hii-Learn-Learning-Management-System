@@ -122,7 +122,7 @@ export default function StudentDashboardPageMB() {
         );
 
         const pendingAssignments = assignments.filter(
-          (assignment, index) => {
+          (_assignment, index) => {
             const submissions =
               submissionResponses[index].items;
 
