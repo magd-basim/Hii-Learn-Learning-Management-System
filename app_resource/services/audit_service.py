@@ -135,19 +135,21 @@ class AuditServiceMB:
         )
 
     def get_audit_logsMB(
-        self,
-        limit: int = 100,
-        offset: int = 0,
-        action: str | None = None,
-        resource_type: str | None = None,
-    ):
+      self,
+      limit: int = 100,
+      offset: int = 0,
+      action: str | None = None,
+      resource_type: str | None = None,
+      user_id: int | None = None,
+):
+      return self.audit_repository.get_audit_logsMB(
+        limit=limit,
+        offset=offset,
+        action=action,
+        resource_type=resource_type,
+        user_id=user_id,
+    )
 
-        return self.audit_repository.get_audit_logsMB(
-            limit=limit,
-            offset=offset,
-            action=action,
-            resource_type=resource_type,
-        )
 
     def get_user_audit_logsMB(
         self,

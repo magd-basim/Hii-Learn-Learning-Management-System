@@ -11,7 +11,6 @@ from app_resource.services.audit_service import AuditServiceMB
 
 router = APIRouter(tags=["Audit Logs"])
 
-
 @router.get(
     "/admin/audit-logs",
     response_model=list[AuditLogResponseSchemaMB],
@@ -24,9 +23,9 @@ def get_audit_logs_endpointMB(
     offset: int = Query(default=0, ge=0),
     action: str | None = None,
     resource_type: str | None = None,
+    user_id: int | None = Query(default=None, gt=0),
     db: Session = Depends(get_db_sessionMB),
 ):
-
     audit_service = AuditServiceMB(db)
 
     return audit_service.get_audit_logsMB(
@@ -34,8 +33,8 @@ def get_audit_logs_endpointMB(
         offset=offset,
         action=action,
         resource_type=resource_type,
+        user_id=user_id,
     )
-
 
 @router.get(
     "/admin/audit-logs/users/{user_id}",

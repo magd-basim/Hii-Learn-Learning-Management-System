@@ -1,3 +1,4 @@
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,6 @@ class AuditRepositoryMB:
         self.db = db
 
     def create_audit_logMB(self, audit_data: dict):
-
         audit_log = AuditLogModelMB(**audit_data)
 
         self.db.add(audit_log)
@@ -25,8 +25,8 @@ class AuditRepositoryMB:
         offset: int = 0,
         action: str | None = None,
         resource_type: str | None = None,
+        user_id: int | None = None,
     ):
-
         statement = select(AuditLogModelMB)
 
         if action:
@@ -39,9 +39,17 @@ class AuditRepositoryMB:
                 AuditLogModelMB.resource_type == resource_type
             )
 
+        if user_id is not None:
+            statement = statement.where(
+                AuditLogModelMB.user_id == user_id
+            )
+
         statement = (
             statement
-            .order_by(AuditLogModelMB.created_at.desc())
+            .order_by(
+                AuditLogModelMB.created_at.desc(),
+                AuditLogModelMB.id.desc(),
+            )
             .limit(limit)
             .offset(offset)
         )
@@ -54,11 +62,13 @@ class AuditRepositoryMB:
         limit: int = 100,
         offset: int = 0,
     ):
-
         statement = (
             select(AuditLogModelMB)
             .where(AuditLogModelMB.user_id == user_id)
-            .order_by(AuditLogModelMB.created_at.desc())
+            .order_by(
+                AuditLogModelMB.created_at.desc(),
+                AuditLogModelMB.id.desc(),
+            )
             .limit(limit)
             .offset(offset)
         )
@@ -72,14 +82,16 @@ class AuditRepositoryMB:
         limit: int = 100,
         offset: int = 0,
     ):
-
         statement = (
             select(AuditLogModelMB)
             .where(
                 AuditLogModelMB.resource_type == resource_type,
                 AuditLogModelMB.resource_id == resource_id,
             )
-            .order_by(AuditLogModelMB.created_at.desc())
+            .order_by(
+                AuditLogModelMB.created_at.desc(),
+                AuditLogModelMB.id.desc(),
+            )
             .limit(limit)
             .offset(offset)
         )

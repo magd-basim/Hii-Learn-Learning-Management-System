@@ -5,6 +5,9 @@ from app_resource.api.dependencies import (
     get_db_sessionMB,
     require_permissionMB,
 )
+from app_resource.schemas.session import UserSessionResponseSchemaMB
+from app_resource.services.session_service import SessionServiceMB
+
 from app_resource.models.user import UserModelMB
 from app_resource.schemas.admin import (
     AdminDashboardStatisticsSchemaMB,
@@ -77,7 +80,21 @@ def get_admin_users_endpointMB(
         search=search,
         is_active=is_active,
     )
+    
+@router.get(
+    "/users/{user_id}/sessions",
+    response_model=list[UserSessionResponseSchemaMB],
+)
+def get_admin_user_sessions_endpointMB(
+    user_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("user.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = SessionServiceMB(db)
 
+    return service.get_user_sessionsMB(user_id)
 
 @router.patch(
     "/users/{user_id}/status",

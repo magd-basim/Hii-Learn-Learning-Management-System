@@ -21,7 +21,10 @@ export default function AdminDashboardPageMB() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  const canReadUsersMB = hasPermissionMB("user.read");
+  const canReadDashboardStatisticsMB =
+  hasPermissionMB("user.read") &&
+  hasPermissionMB("course.read") &&
+  hasPermissionMB("enrollment.read");
   const canReadAuditLogsMB = hasPermissionMB("audit_logs.read");
 
   useEffect(() => {
@@ -33,7 +36,7 @@ export default function AdminDashboardPageMB() {
 
       const errorsMB: string[] = [];
 
-      if (canReadUsersMB) {
+      if (canReadDashboardStatisticsMB) {
         try {
           const result = await getAdminDashboardStatisticsMB();
 
@@ -71,7 +74,7 @@ export default function AdminDashboardPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, [canReadUsersMB, canReadAuditLogsMB]);
+  }, [canReadDashboardStatisticsMB, canReadAuditLogsMB]);
 
   return (
     <section className="page-section">
@@ -87,7 +90,7 @@ export default function AdminDashboardPageMB() {
         <p>Loading dashboard...</p>
       ) : (
         <>
-          {canReadUsersMB && statistics && (
+         {canReadDashboardStatisticsMB && statistics && (
             <>
               <h2>Platform statistics</h2>
 

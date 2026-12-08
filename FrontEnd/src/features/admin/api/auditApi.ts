@@ -6,6 +6,7 @@ type AuditLogParamsMB = {
   offset?: number;
   action?: string;
   resource_type?: string;
+  user_id?: number;
 };
 
 export async function getAuditLogsMB(
