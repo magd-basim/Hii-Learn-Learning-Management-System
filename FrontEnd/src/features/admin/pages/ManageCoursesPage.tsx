@@ -1,43 +1,45 @@
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
-import apiClientMB from "../../../lib/axios";
-
+import { getAdminCoursesMB } from "../api/adminApi";
+import type { AdminPaginatedResponseMB } from "../types/adminTypes";
 import type { CourseMB } from "../../courses/types/courseTypes";
+
+import TableMB from "../../../components/common/Table";
+import type { TableColumnMB } from "../../../components/common/Table";
+import StatusBadgeMB from "../../../components/common/StatusBadge";
 
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function ManageCoursesPageMB() {
-  const [courseId, setCourseId] = useState("");
-  const [course, setCourse] = useState<CourseMB | null>(null);
+  const [result, setResult] =
+    useState<AdminPaginatedResponseMB<CourseMB> | null>(null);
 
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  async function handleSearchMB(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const normalizedCourseId = Number(courseId);
-
-    if (
-      !Number.isInteger(normalizedCourseId) ||
-      normalizedCourseId <= 0
-    ) {
-      setError("Enter a valid course ID.");
-      setCourse(null);
-      return;
-    }
-
-    setCourse(null);
-    setError("");
+  async function loadCoursesMB(
+    requestedPage = page,
+    requestedSearch = search,
+    requestedStatus = statusFilter,
+  ) {
     setIsLoading(true);
+    setError("");
 
     try {
-      const response = await apiClientMB.get<CourseMB>(
-        `/courses/${normalizedCourseId}`,
-      );
+      const response = await getAdminCoursesMB({
+        page: requestedPage,
+        page_size: 20,
+        search: requestedSearch || undefined,
+        status: requestedStatus || undefined,
+      });
 
-      setCourse(response.data);
+      setResult(response);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -45,48 +47,140 @@ export default function ManageCoursesPageMB() {
     }
   }
 
+  useEffect(() => {
+    void loadCoursesMB(page, search, statusFilter);
+  }, [page]);
+
+  async function handleSearchMB(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    setSearch(searchInput);
+    setPage(1);
+
+    await loadCoursesMB(1, searchInput, statusFilter);
+  }
+
+  async function handleStatusFilterMB(value: string) {
+    setStatusFilter(value);
+    setPage(1);
+
+    await loadCoursesMB(1, search, value);
+  }
+
+  const columns: TableColumnMB<CourseMB>[] = [
+    {
+      key: "id",
+      title: "ID",
+      render: (course) => course.id,
+    },
+    {
+      key: "title",
+      title: "Course",
+      render: (course) => course.title,
+    },
+    {
+      key: "creator",
+      title: "Created by",
+      render: (course) => course.created_by,
+    },
+    {
+      key: "level",
+      title: "Level",
+      render: (course) => course.level,
+    },
+    {
+      key: "language",
+      title: "Language",
+      render: (course) => course.language,
+    },
+    {
+      key: "visibility",
+      title: "Visibility",
+      render: (course) => course.visibility,
+    },
+    {
+      key: "status",
+      title: "Status",
+      render: (course) => (
+        <StatusBadgeMB status={course.status} />
+      ),
+    },
+    {
+      key: "created",
+      title: "Created",
+      render: (course) =>
+        new Date(course.created_at).toLocaleDateString(),
+    },
+  ];
+
   return (
     <section className="page-section">
       <h1>Manage Courses</h1>
 
-      <form className="data-form" onSubmit={handleSearchMB}>
-        <label htmlFor="course-id">Course ID</label>
+      {error && <p className="form-error" role="alert">{error}</p>}
 
+      <form className="filter-bar" onSubmit={handleSearchMB}>
         <input
-          id="course-id"
-          type="number"
-          min="1"
-          step="1"
-          value={courseId}
-          onChange={(event) => setCourseId(event.target.value)}
-          required
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search course title or description"
+          maxLength={100}
         />
 
+        <select
+          value={statusFilter}
+          onChange={(event) =>
+            void handleStatusFilterMB(event.target.value)
+          }
+        >
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select>
+
         <button type="submit" disabled={isLoading}>
-          {isLoading ? "Loading..." : "Find course"}
+          Search
         </button>
       </form>
 
-      {error && <p className="form-error">{error}</p>}
+      {isLoading ? (
+        <p>Loading courses...</p>
+      ) : result && result.items.length > 0 ? (
+        <>
+          <TableMB
+            columns={columns}
+            data={result.items}
+            getRowKey={(course) => course.id}
+          />
 
-      {course && (
-        <article className="data-card">
-          <h2>{course.title}</h2>
+          <div className="pagination">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => current - 1)}
+            >
+              Previous
+            </button>
 
-          <p>ID: {course.id}</p>
-          <p>Slug: {course.slug}</p>
-          <p>Status: {course.status}</p>
-          <p>Visibility: {course.visibility}</p>
-          <p>Created by user: {course.created_by}</p>
-          <p>{course.description}</p>
-        </article>
+            <span>
+              Page {result.page} of {result.pages}
+            </span>
+
+            <button
+              type="button"
+              disabled={page >= result.pages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </>
+      ) : (
+        <p>No courses found.</p>
       )}
-
-      <p className="implementation-note">
-        Global course listing and administrative course operations
-        require additional backend endpoints or permission-scoped
-        management operations.
-      </p>
     </section>
   );
 }

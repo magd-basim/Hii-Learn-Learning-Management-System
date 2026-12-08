@@ -1,3 +1,10 @@
+
+import type { UserMB } from "../../auth/types/authTypes";
+import type {
+  CourseMB,
+  EnrollmentMB,
+} from "../../courses/types/courseTypes";
+
 export type RoleMB = {
   id: number;
   name: string;
@@ -46,4 +53,24 @@ export type AuditLogMB = {
   description: string | null;
   ip_address: string | null;
   created_at: string;
+};
+
+export type AdminPaginatedResponseMB<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+};
+
+export type AdminDashboardStatisticsMB = {
+  total_users: number;
+  active_users: number;
+  total_courses: number;
+  published_courses: number;
+  total_enrollments: number;
+  completed_enrollments: number;
+  recent_users: UserMB[];
+  recent_courses: CourseMB[];
+  recent_enrollments: EnrollmentMB[];
 };
