@@ -40,3 +40,23 @@ export async function removePermissionFromRoleMB(
 
   return response.data;
 }
+
+export async function getUserEffectivePermissionsMB(
+  userId: number,
+  scopeType: "system" | "course" = "system",
+  scopeId?: number,
+) {
+  const response = await apiClientMB.get<EffectivePermissionMB[]>(
+    `/permissions/users/${userId}/effective`,
+    {
+      params: {
+        scope_type: scopeType,
+        ...(scopeType === "course" && scopeId
+          ? { scope_id: scopeId }
+          : {}),
+      },
+    },
+  );
+
+  return response.data;
+}
