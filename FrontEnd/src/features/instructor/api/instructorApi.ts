@@ -1,10 +1,18 @@
 import apiClientMB from "../../../lib/axios";
+
 import type {
   CourseMB,
   CourseSectionMB,
   LessonMB,
   CourseListResponseMB,
 } from "../../courses/types/courseTypes";
+
+import type {
+  AnnouncementMB,
+  DiscussionReplyMB,
+  DiscussionThreadMB,
+  PaginatedResponseMB,
+} from "../../student/types/studentTypes";
 
 import type {
   CourseCreateRequestMB,
@@ -17,7 +25,42 @@ import type {
   GradeMB,
 } from "../types/instructorTypes";
 
-type PaginatedResponseMB<T> = {
+type AnnouncementCreateRequestMB = {
+  title: string;
+  content: string;
+};
+
+type AnnouncementUpdateRequestMB = {
+  title?: string;
+  content?: string;
+};
+
+type DiscussionCreateRequestMB = {
+  title: string;
+  content: string;
+  lesson_id?: number | null;
+};
+
+type DiscussionUpdateRequestMB = {
+  title?: string;
+  content?: string;
+};
+
+type DiscussionReplyCreateRequestMB = {
+  content: string;
+  parent_reply_id?: number | null;
+};
+
+type DiscussionReplyUpdateRequestMB = {
+  content: string;
+};
+
+type DiscussionDetailsResponseMB = {
+  thread: DiscussionThreadMB;
+  replies: PaginatedResponseMB<DiscussionReplyMB>;
+};
+
+type PaginatedResponseLocalMB<T> = {
   items: T[];
   total: number;
   page: number;
@@ -248,7 +291,7 @@ export async function getCourseAssignmentsMB(
   pageSize = 20,
 ) {
   const response = await apiClientMB.get<
-    PaginatedResponseMB<AssignmentMB>
+    PaginatedResponseLocalMB<AssignmentMB>
   >(`/courses/${courseId}/assignments`, {
     params: {
       page,
@@ -293,7 +336,7 @@ export async function getAssignmentSubmissionsMB(
   pageSize = 20,
 ) {
   const response = await apiClientMB.get<
-    PaginatedResponseMB<SubmissionMB>
+    PaginatedResponseLocalMB<SubmissionMB>
   >(`/assignments/${assignmentId}/submissions`, {
     params: {
       page,
@@ -378,4 +421,184 @@ export async function getCourseStudentProgressMB(
   );
 
   return response.data;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Course Announcements
+|--------------------------------------------------------------------------
+*/
+
+export async function createCourseAnnouncementMB(
+  courseId: number,
+  data: AnnouncementCreateRequestMB,
+) {
+  const response = await apiClientMB.post<AnnouncementMB>(
+    `/courses/${courseId}/announcements`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function getCourseAnnouncementsMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get<
+    PaginatedResponseMB<AnnouncementMB>
+  >(`/courses/${courseId}/announcements`, {
+    params: {
+      page,
+      page_size: pageSize,
+    },
+  });
+
+  return response.data;
+}
+
+export async function updateCourseAnnouncementMB(
+  announcementId: number,
+  data: AnnouncementUpdateRequestMB,
+) {
+  const response = await apiClientMB.put<AnnouncementMB>(
+    `/announcements/${announcementId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function deleteCourseAnnouncementMB(
+  announcementId: number,
+) {
+  await apiClientMB.delete(
+    `/announcements/${announcementId}`,
+  );
+}
+
+export async function publishCourseAnnouncementMB(
+  announcementId: number,
+) {
+  const response = await apiClientMB.post<AnnouncementMB>(
+    `/announcements/${announcementId}/publish`,
+  );
+
+  return response.data;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Course Discussions
+|--------------------------------------------------------------------------
+*/
+
+export async function createCourseDiscussionMB(
+  courseId: number,
+  data: DiscussionCreateRequestMB,
+) {
+  const response = await apiClientMB.post<DiscussionThreadMB>(
+    `/courses/${courseId}/discussions`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function getCourseDiscussionsMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  const response = await apiClientMB.get<
+    PaginatedResponseMB<DiscussionThreadMB>
+  >(`/courses/${courseId}/discussions`, {
+    params: {
+      page,
+      page_size: pageSize,
+    },
+  });
+
+  return response.data;
+}
+
+export async function getCourseDiscussionDetailsMB(
+  threadId: number,
+  page = 1,
+  pageSize = 50,
+) {
+  const response = await apiClientMB.get<DiscussionDetailsResponseMB>(
+    `/discussions/${threadId}`,
+    {
+      params: {
+        page,
+        page_size: pageSize,
+      },
+    },
+  );
+
+  return response.data;
+}
+
+export async function updateCourseDiscussionMB(
+  threadId: number,
+  data: DiscussionUpdateRequestMB,
+) {
+  const response = await apiClientMB.put<DiscussionThreadMB>(
+    `/discussions/${threadId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function closeCourseDiscussionMB(
+  threadId: number,
+) {
+  const response = await apiClientMB.post<DiscussionThreadMB>(
+    `/discussions/${threadId}/close`,
+  );
+
+  return response.data;
+}
+
+export async function deleteCourseDiscussionMB(
+  threadId: number,
+) {
+  await apiClientMB.delete(
+    `/discussions/${threadId}`,
+  );
+}
+
+export async function createCourseDiscussionReplyMB(
+  threadId: number,
+  data: DiscussionReplyCreateRequestMB,
+) {
+  const response = await apiClientMB.post<DiscussionReplyMB>(
+    `/discussions/${threadId}/replies`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function updateCourseDiscussionReplyMB(
+  replyId: number,
+  data: DiscussionReplyUpdateRequestMB,
+) {
+  const response = await apiClientMB.put<DiscussionReplyMB>(
+    `/discussion-replies/${replyId}`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function deleteCourseDiscussionReplyMB(
+  replyId: number,
+) {
+  await apiClientMB.delete(
+    `/discussion-replies/${replyId}`,
+  );
 }

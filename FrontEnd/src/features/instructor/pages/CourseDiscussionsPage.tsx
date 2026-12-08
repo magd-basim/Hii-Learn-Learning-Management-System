@@ -1,9 +1,9 @@
-
 import {
   useEffect,
   useState,
   type FormEvent,
 } from "react";
+
 import { Link, useParams } from "react-router-dom";
 
 import type {
@@ -35,6 +35,7 @@ type DiscussionDetailsMB = {
 
 export default function CourseDiscussionsPageMB() {
   const { courseId } = useParams<{ courseId: string }>();
+
   const normalizedCourseId = Number(courseId);
 
   const [threads, setThreads] = useState<DiscussionThreadMB[]>([]);
@@ -55,11 +56,16 @@ export default function CourseDiscussionsPageMB() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingThread, setIsLoadingThread] = useState(false);
 
   const canCreateMB = permissions.includes("discussion.create");
   const canUpdateMB = permissions.includes("discussion.update");
   const canCloseMB = permissions.includes("discussion.close");
   const canDeleteMB = permissions.includes("discussion.delete");
+
+  const canCreateReplyMB = permissions.includes(
+    "discussion_reply.create",
+  );
 
   async function loadDiscussionsMB() {
     if (
@@ -69,6 +75,8 @@ export default function CourseDiscussionsPageMB() {
     ) {
       setError("Invalid course ID.");
       setIsLoading(false);
+      setThreads([]);
+      setPermissions([]);
       return;
     }
 
@@ -76,15 +84,23 @@ export default function CourseDiscussionsPageMB() {
     setError("");
 
     try {
-      const [discussionResponse, permissionResponse] =
-        await Promise.all([
-          getCourseDiscussionsMB(normalizedCourseId),
-          getCurrentUserPermissionsMB("course", normalizedCourseId),
-        ]);
+      const [
+        discussionResponse,
+        permissionResponse,
+      ] = await Promise.all([
+        getCourseDiscussionsMB(normalizedCourseId),
+        getCurrentUserPermissionsMB(
+          "course",
+          normalizedCourseId,
+        ),
+      ]);
 
       setThreads(discussionResponse.items);
+
       setPermissions(
-        permissionResponse.map((permission) => permission.code),
+        permissionResponse.map(
+          (permission) => permission.code,
+        ),
       );
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -118,7 +134,13 @@ export default function CourseDiscussionsPageMB() {
       return;
     }
 
-    if (title.trim().length < 3 || content.trim().length < 5) {
+    const normalizedTitle = title.trim();
+    const normalizedContent = content.trim();
+
+    if (
+      normalizedTitle.length < 3 ||
+      normalizedContent.length < 5
+    ) {
       setError("Title or content is too short.");
       return;
     }
@@ -129,22 +151,29 @@ export default function CourseDiscussionsPageMB() {
 
     try {
       if (editingThreadId !== null) {
-        await updateCourseDiscussionMB(editingThreadId, {
-          title: title.trim(),
-          content: content.trim(),
-        });
+        await updateCourseDiscussionMB(
+          editingThreadId,
+          {
+            title: normalizedTitle,
+            content: normalizedContent,
+          },
+        );
 
         setMessage("Discussion updated successfully.");
       } else {
-        await createCourseDiscussionMB(normalizedCourseId, {
-          title: title.trim(),
-          content: content.trim(),
-        });
+        await createCourseDiscussionMB(
+          normalizedCourseId,
+          {
+            title: normalizedTitle,
+            content: normalizedContent,
+          },
+        );
 
         setMessage("Discussion created successfully.");
       }
 
       resetFormMB();
+
       await loadDiscussionsMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -155,12 +184,18 @@ export default function CourseDiscussionsPageMB() {
 
   async function handleOpenThreadMB(threadId: number) {
     setError("");
+    setMessage("");
+    setIsLoadingThread(true);
 
     try {
-      const response = await getCourseDiscussionDetailsMB(threadId);
+      const response =
+        await getCourseDiscussionDetailsMB(threadId);
+
       setSelectedThread(response);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsLoadingThread(false);
     }
   }
 
@@ -169,11 +204,18 @@ export default function CourseDiscussionsPageMB() {
   ) {
     event.preventDefault();
 
-    if (!selectedThread || !replyContent.trim()) {
+    if (!selectedThread) {
       return;
     }
 
-    if (!canCreateMB) {
+    const normalizedReply = replyContent.trim();
+
+    if (!normalizedReply) {
+      setError("Reply content is required.");
+      return;
+    }
+
+    if (!canCreateReplyMB) {
       setError("You cannot reply in this course.");
       return;
     }
@@ -190,14 +232,17 @@ export default function CourseDiscussionsPageMB() {
     try {
       await createCourseDiscussionReplyMB(
         selectedThread.thread.id,
-        replyContent.trim(),
+        {
+          content: normalizedReply,
+        },
       );
 
       setReplyContent("");
 
-      const refreshed = await getCourseDiscussionDetailsMB(
-        selectedThread.thread.id,
-      );
+      const refreshed =
+        await getCourseDiscussionDetailsMB(
+          selectedThread.thread.id,
+        );
 
       setSelectedThread(refreshed);
       setMessage("Reply added successfully.");
@@ -220,16 +265,20 @@ export default function CourseDiscussionsPageMB() {
 
     setIsSubmitting(true);
     setError("");
+    setMessage("");
 
     try {
       await closeCourseDiscussionMB(threadId);
 
       if (selectedThread?.thread.id === threadId) {
-        const refreshed = await getCourseDiscussionDetailsMB(threadId);
+        const refreshed =
+          await getCourseDiscussionDetailsMB(threadId);
+
         setSelectedThread(refreshed);
       }
 
       setMessage("Discussion closed successfully.");
+
       await loadDiscussionsMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -244,12 +293,17 @@ export default function CourseDiscussionsPageMB() {
       return;
     }
 
-    if (!window.confirm("Delete this discussion and its replies?")) {
+    if (
+      !window.confirm(
+        "Delete this discussion and its replies?",
+      )
+    ) {
       return;
     }
 
     setIsSubmitting(true);
     setError("");
+    setMessage("");
 
     try {
       await deleteCourseDiscussionMB(threadId);
@@ -258,7 +312,12 @@ export default function CourseDiscussionsPageMB() {
         setSelectedThread(null);
       }
 
+      if (editingThreadId === threadId) {
+        resetFormMB();
+      }
+
       setMessage("Discussion deleted successfully.");
+
       await loadDiscussionsMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -267,7 +326,9 @@ export default function CourseDiscussionsPageMB() {
     }
   }
 
-  function handleEditThreadMB(thread: DiscussionThreadMB) {
+  function handleEditThreadMB(
+    thread: DiscussionThreadMB,
+  ) {
     setEditingThreadId(thread.id);
     setTitle(thread.title);
     setContent(thread.content);
@@ -283,7 +344,10 @@ export default function CourseDiscussionsPageMB() {
     <section className="page-section">
       <header className="page-header">
         <h1>Course Discussions</h1>
-        <Link to="/instructor/courses">Back to courses</Link>
+
+        <Link to="/instructor/courses">
+          Back to courses
+        </Link>
       </header>
 
       {error && (
@@ -299,28 +363,41 @@ export default function CourseDiscussionsPageMB() {
       )}
 
       {(canCreateMB || editingThreadId !== null) && (
-        <form className="data-form" onSubmit={handleSaveThreadMB}>
+        <form
+          className="data-form"
+          onSubmit={handleSaveThreadMB}
+        >
           <h2>
             {editingThreadId === null
               ? "Create discussion"
               : "Edit discussion"}
           </h2>
 
-          <label htmlFor="discussion-title">Title</label>
+          <label htmlFor="discussion-title">
+            Title
+          </label>
+
           <input
             id="discussion-title"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) =>
+              setTitle(event.target.value)
+            }
             minLength={3}
             maxLength={200}
             required
           />
 
-          <label htmlFor="discussion-content">Content</label>
+          <label htmlFor="discussion-content">
+            Content
+          </label>
+
           <textarea
             id="discussion-content"
             value={content}
-            onChange={(event) => setContent(event.target.value)}
+            onChange={(event) =>
+              setContent(event.target.value)
+            }
             minLength={5}
             maxLength={20000}
             rows={5}
@@ -328,10 +405,15 @@ export default function CourseDiscussionsPageMB() {
           />
 
           <div className="form-actions">
-            <button type="submit" disabled={isSubmitting}>
-              {editingThreadId === null
-                ? "Create discussion"
-                : "Save changes"}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? "Saving..."
+                : editingThreadId === null
+                  ? "Create discussion"
+                  : "Save changes"}
             </button>
 
             {editingThreadId !== null && (
@@ -354,15 +436,23 @@ export default function CourseDiscussionsPageMB() {
       ) : (
         <div className="data-list">
           {threads.map((thread) => (
-            <article className="data-card" key={thread.id}>
+            <article
+              className="data-card"
+              key={thread.id}
+            >
               <h3>{thread.title}</h3>
+
               <p>{thread.content}</p>
+
               <p>Status: {thread.status}</p>
 
               <div className="form-actions">
                 <button
                   type="button"
-                  onClick={() => void handleOpenThreadMB(thread.id)}
+                  disabled={isLoadingThread}
+                  onClick={() =>
+                    void handleOpenThreadMB(thread.id)
+                  }
                 >
                   View replies
                 </button>
@@ -370,27 +460,35 @@ export default function CourseDiscussionsPageMB() {
                 {canUpdateMB && (
                   <button
                     type="button"
-                    onClick={() => handleEditThreadMB(thread)}
+                    disabled={isSubmitting}
+                    onClick={() =>
+                      handleEditThreadMB(thread)
+                    }
                   >
                     Edit
                   </button>
                 )}
 
-                {canCloseMB && thread.status === "open" && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => void handleCloseThreadMB(thread.id)}
-                  >
-                    Close
-                  </button>
-                )}
+                {canCloseMB &&
+                  thread.status === "open" && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() =>
+                        void handleCloseThreadMB(thread.id)
+                      }
+                    >
+                      Close
+                    </button>
+                  )}
 
                 {canDeleteMB && (
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => void handleDeleteThreadMB(thread.id)}
+                    onClick={() =>
+                      void handleDeleteThreadMB(thread.id)
+                    }
                   >
                     Delete
                   </button>
@@ -401,10 +499,19 @@ export default function CourseDiscussionsPageMB() {
         </div>
       )}
 
+      {isLoadingThread && (
+        <p>Loading discussion details...</p>
+      )}
+
       {selectedThread && (
         <section className="data-card">
           <h2>{selectedThread.thread.title}</h2>
+
           <p>{selectedThread.thread.content}</p>
+
+          <p>
+            Status: {selectedThread.thread.status}
+          </p>
 
           <h3>Replies</h3>
 
@@ -412,35 +519,65 @@ export default function CourseDiscussionsPageMB() {
             <p>No replies yet.</p>
           ) : (
             <div className="data-list">
-              {selectedThread.replies.items.map((reply) => (
-                <article className="data-card" key={reply.id}>
-                  <p>{reply.content}</p>
-                  <small>
-                    {new Date(reply.created_at).toLocaleString()}
-                  </small>
-                </article>
-              ))}
+              {selectedThread.replies.items.map(
+                (reply) => (
+                  <article
+                    className="data-card"
+                    key={reply.id}
+                  >
+                    <p>{reply.content}</p>
+
+                    <small>
+                      {new Date(
+                        reply.created_at,
+                      ).toLocaleString()}
+                    </small>
+                  </article>
+                ),
+              )}
             </div>
           )}
 
-          {selectedThread.thread.status === "open" && canCreateMB && (
-            <form className="data-form" onSubmit={handleCreateReplyMB}>
-              <label htmlFor="discussion-reply">Reply</label>
-              <textarea
-                id="discussion-reply"
-                value={replyContent}
-                onChange={(event) =>
-                  setReplyContent(event.target.value)
-                }
-                maxLength={10000}
-                required
-              />
+          {selectedThread.thread.status === "open" &&
+            canCreateReplyMB && (
+              <form
+                className="data-form"
+                onSubmit={handleCreateReplyMB}
+              >
+                <label htmlFor="discussion-reply">
+                  Reply
+                </label>
 
-              <button type="submit" disabled={isSubmitting}>
-                Submit reply
-              </button>
-            </form>
-          )}
+                <textarea
+                  id="discussion-reply"
+                  value={replyContent}
+                  onChange={(event) =>
+                    setReplyContent(event.target.value)
+                  }
+                  minLength={1}
+                  maxLength={10000}
+                  rows={4}
+                  required
+                />
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Submitting..."
+                    : "Submit reply"}
+                </button>
+              </form>
+            )}
+
+          {selectedThread.thread.status === "open" &&
+            !canCreateReplyMB && (
+              <p>
+                You do not have permission to reply to
+                this discussion.
+              </p>
+            )}
         </section>
       )}
     </section>

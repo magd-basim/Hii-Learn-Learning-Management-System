@@ -1,9 +1,9 @@
-
 import {
   useEffect,
   useState,
   type FormEvent,
 } from "react";
+
 import { Link, useParams } from "react-router-dom";
 
 import type {
@@ -33,7 +33,9 @@ export default function CourseAnnouncementsPageMB() {
     useState<AnnouncementMB[]>([]);
 
   const [permissions, setPermissions] = useState<string[]>([]);
-  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const [editingId, setEditingId] =
+    useState<number | null>(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -44,10 +46,21 @@ export default function CourseAnnouncementsPageMB() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const canCreateMB = permissions.includes("announcement.create");
-  const canUpdateMB = permissions.includes("announcement.update");
-  const canDeleteMB = permissions.includes("announcement.delete");
-  const canPublishMB = permissions.includes("announcement.publish");
+  const canCreateMB = permissions.includes(
+    "announcement.create",
+  );
+
+  const canUpdateMB = permissions.includes(
+    "announcement.update",
+  );
+
+  const canDeleteMB = permissions.includes(
+    "announcement.delete",
+  );
+
+  const canPublishMB = permissions.includes(
+    "announcement.publish",
+  );
 
   async function loadAnnouncementsMB() {
     if (
@@ -56,6 +69,8 @@ export default function CourseAnnouncementsPageMB() {
       normalizedCourseId <= 0
     ) {
       setError("Invalid course ID.");
+      setAnnouncements([]);
+      setPermissions([]);
       setIsLoading(false);
       return;
     }
@@ -64,15 +79,27 @@ export default function CourseAnnouncementsPageMB() {
     setError("");
 
     try {
-      const [announcementResponse, permissionResponse] =
-        await Promise.all([
-          getCourseAnnouncementsMB(normalizedCourseId),
-          getCurrentUserPermissionsMB("course", normalizedCourseId),
-        ]);
+      const [
+        announcementResponse,
+        permissionResponse,
+      ] = await Promise.all([
+        getCourseAnnouncementsMB(
+          normalizedCourseId,
+          1,
+          100,
+        ),
+        getCurrentUserPermissionsMB(
+          "course",
+          normalizedCourseId,
+        ),
+      ]);
 
       setAnnouncements(announcementResponse.items);
+
       setPermissions(
-        permissionResponse.map((permission) => permission.code),
+        permissionResponse.map(
+          (permission) => permission.code,
+        ),
       );
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -91,10 +118,20 @@ export default function CourseAnnouncementsPageMB() {
     setContent("");
   }
 
-  function handleEditMB(announcement: AnnouncementMB) {
+  function handleEditMB(
+    announcement: AnnouncementMB,
+  ) {
+    if (!canUpdateMB) {
+      setError(
+        "You cannot update announcements in this course.",
+      );
+      return;
+    }
+
     setEditingId(announcement.id);
     setTitle(announcement.title);
     setContent(announcement.content);
+
     setError("");
     setMessage("");
   }
@@ -104,17 +141,31 @@ export default function CourseAnnouncementsPageMB() {
   ) {
     event.preventDefault();
 
+    if (isSubmitting) {
+      return;
+    }
+
     if (editingId === null && !canCreateMB) {
-      setError("You cannot create announcements in this course.");
+      setError(
+        "You cannot create announcements in this course.",
+      );
       return;
     }
 
     if (editingId !== null && !canUpdateMB) {
-      setError("You cannot update announcements in this course.");
+      setError(
+        "You cannot update announcements in this course.",
+      );
       return;
     }
 
-    if (title.trim().length < 3 || content.trim().length < 5) {
+    const normalizedTitle = title.trim();
+    const normalizedContent = content.trim();
+
+    if (
+      normalizedTitle.length < 3 ||
+      normalizedContent.length < 5
+    ) {
       setError("Title or content is too short.");
       return;
     }
@@ -125,22 +176,33 @@ export default function CourseAnnouncementsPageMB() {
 
     try {
       if (editingId !== null) {
-        await updateCourseAnnouncementMB(editingId, {
-          title: title.trim(),
-          content: content.trim(),
-        });
+        await updateCourseAnnouncementMB(
+          editingId,
+          {
+            title: normalizedTitle,
+            content: normalizedContent,
+          },
+        );
 
-        setMessage("Announcement updated successfully.");
+        setMessage(
+          "Announcement updated successfully.",
+        );
       } else {
-        await createCourseAnnouncementMB(normalizedCourseId, {
-          title: title.trim(),
-          content: content.trim(),
-        });
+        await createCourseAnnouncementMB(
+          normalizedCourseId,
+          {
+            title: normalizedTitle,
+            content: normalizedContent,
+          },
+        );
 
-        setMessage("Announcement created successfully.");
+        setMessage(
+          "Announcement created successfully.",
+        );
       }
 
       resetFormMB();
+
       await loadAnnouncementsMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -149,13 +211,25 @@ export default function CourseAnnouncementsPageMB() {
     }
   }
 
-  async function handlePublishMB(announcementId: number) {
+  async function handlePublishMB(
+    announcementId: number,
+  ) {
+    if (isSubmitting) {
+      return;
+    }
+
     if (!canPublishMB) {
-      setError("You cannot publish announcements in this course.");
+      setError(
+        "You cannot publish announcements in this course.",
+      );
       return;
     }
 
-    if (!window.confirm("Publish this announcement?")) {
+    if (
+      !window.confirm(
+        "Publish this announcement?",
+      )
+    ) {
       return;
     }
 
@@ -164,8 +238,14 @@ export default function CourseAnnouncementsPageMB() {
     setMessage("");
 
     try {
-      await publishCourseAnnouncementMB(announcementId);
-      setMessage("Announcement published successfully.");
+      await publishCourseAnnouncementMB(
+        announcementId,
+      );
+
+      setMessage(
+        "Announcement published successfully.",
+      );
+
       await loadAnnouncementsMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -174,13 +254,25 @@ export default function CourseAnnouncementsPageMB() {
     }
   }
 
-  async function handleDeleteMB(announcementId: number) {
-    if (!canDeleteMB) {
-      setError("You cannot delete announcements in this course.");
+  async function handleDeleteMB(
+    announcementId: number,
+  ) {
+    if (isSubmitting) {
       return;
     }
 
-    if (!window.confirm("Delete this announcement?")) {
+    if (!canDeleteMB) {
+      setError(
+        "You cannot delete announcements in this course.",
+      );
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Delete this announcement?",
+      )
+    ) {
       return;
     }
 
@@ -189,8 +281,13 @@ export default function CourseAnnouncementsPageMB() {
     setMessage("");
 
     try {
-      await deleteCourseAnnouncementMB(announcementId);
-      setMessage("Announcement deleted successfully.");
+      await deleteCourseAnnouncementMB(
+        announcementId,
+      );
+
+      setMessage(
+        "Announcement deleted successfully.",
+      );
 
       if (editingId === announcementId) {
         resetFormMB();
@@ -212,7 +309,10 @@ export default function CourseAnnouncementsPageMB() {
     <section className="page-section">
       <header className="page-header">
         <h1>Course Announcements</h1>
-        <Link to="/instructor/courses">Back to courses</Link>
+
+        <Link to="/instructor/courses">
+          Back to courses
+        </Link>
       </header>
 
       {error && (
@@ -228,28 +328,41 @@ export default function CourseAnnouncementsPageMB() {
       )}
 
       {(canCreateMB || editingId !== null) && (
-        <form className="data-form" onSubmit={handleSaveMB}>
+        <form
+          className="data-form"
+          onSubmit={handleSaveMB}
+        >
           <h2>
             {editingId === null
               ? "Create announcement"
               : "Edit announcement"}
           </h2>
 
-          <label htmlFor="announcement-title">Title</label>
+          <label htmlFor="announcement-title">
+            Title
+          </label>
+
           <input
             id="announcement-title"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) =>
+              setTitle(event.target.value)
+            }
             minLength={3}
             maxLength={200}
             required
           />
 
-          <label htmlFor="announcement-content">Content</label>
+          <label htmlFor="announcement-content">
+            Content
+          </label>
+
           <textarea
             id="announcement-content"
             value={content}
-            onChange={(event) => setContent(event.target.value)}
+            onChange={(event) =>
+              setContent(event.target.value)
+            }
             minLength={5}
             maxLength={20000}
             rows={6}
@@ -257,7 +370,10 @@ export default function CourseAnnouncementsPageMB() {
           />
 
           <div className="form-actions">
-            <button type="submit" disabled={isSubmitting}>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+            >
               {isSubmitting
                 ? "Saving..."
                 : editingId === null
@@ -285,13 +401,19 @@ export default function CourseAnnouncementsPageMB() {
       ) : (
         <div className="data-list">
           {announcements.map((announcement) => (
-            <article className="data-card" key={announcement.id}>
+            <article
+              className="data-card"
+              key={announcement.id}
+            >
               <h3>{announcement.title}</h3>
+
               <p>{announcement.content}</p>
 
               <p>
                 Status:{" "}
-                {announcement.is_published ? "Published" : "Draft"}
+                {announcement.is_published
+                  ? "Published"
+                  : "Draft"}
               </p>
 
               {announcement.published_at && (
@@ -308,30 +430,37 @@ export default function CourseAnnouncementsPageMB() {
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => handleEditMB(announcement)}
+                    onClick={() =>
+                      handleEditMB(announcement)
+                    }
                   >
                     Edit
                   </button>
                 )}
 
-                {canPublishMB && !announcement.is_published && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() =>
-                      void handlePublishMB(announcement.id)
-                    }
-                  >
-                    Publish
-                  </button>
-                )}
+                {canPublishMB &&
+                  !announcement.is_published && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() =>
+                        void handlePublishMB(
+                          announcement.id,
+                        )
+                      }
+                    >
+                      Publish
+                    </button>
+                  )}
 
                 {canDeleteMB && (
                   <button
                     type="button"
                     disabled={isSubmitting}
                     onClick={() =>
-                      void handleDeleteMB(announcement.id)
+                      void handleDeleteMB(
+                        announcement.id,
+                      )
                     }
                   >
                     Delete
