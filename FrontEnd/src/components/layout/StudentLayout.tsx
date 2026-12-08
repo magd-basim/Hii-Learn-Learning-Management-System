@@ -1,4 +1,3 @@
-
 import DashboardLayoutMB from "./DashboardLayout";
 
 export default function StudentLayoutMB() {
@@ -19,12 +18,20 @@ export default function StudentLayoutMB() {
           path: "/student/assignments",
         },
         {
+          label: "My Submissions",
+          path: "/student/submissions",
+        },
+        {
           label: "Grades",
           path: "/student/grades",
         },
         {
           label: "Certificates",
           path: "/student/certificates",
+        },
+        {
+          label: "Notifications",
+          path: "/student/notifications",
         },
       ]}
     />

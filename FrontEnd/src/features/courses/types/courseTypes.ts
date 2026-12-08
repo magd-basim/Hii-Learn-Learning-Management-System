@@ -64,3 +64,27 @@ export type EnrollmentMB = {
   created_at: string;
   updated_at: string;
 };
+
+export type CourseLessonProgressMB = {
+  id: number;
+  student_id: number;
+  lesson_id: number;
+  course_id: number;
+  is_completed: boolean;
+  completed_at: string | null;
+  last_accessed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CourseProgressMB = {
+  course_id: number;
+  course_title: string;
+  total_lessons: number;
+  completed_lessons: number;
+  progress_percentage: number | string;
+  last_accessed_lesson_id: number | null;
+  last_accessed_lesson_title: string | null;
+  last_accessed_at: string | null;
+  lesson_progress: CourseLessonProgressMB[];
+};

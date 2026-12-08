@@ -1,7 +1,7 @@
-
 import type {
   CourseMB,
   CourseProgressMB,
+  CourseLessonProgressMB,
   EnrollmentMB,
   LessonMB,
   CourseSectionMB,
@@ -17,34 +17,24 @@ export type StudentCourseMB = {
   progress: CourseProgressMB | null;
 };
 
-export type StudentLearningOverviewMB = {
-  course_id: number;
-  course_title: string;
-  total_lessons: number;
-  completed_lessons: number;
-  progress_percentage: number | string;
-  last_accessed_lesson_id: number | null;
-  last_accessed_lesson_title: string | null;
-  last_accessed_at: string | null;
-  lesson_progress: LessonProgressMB[];
-};
+export type StudentLearningOverviewMB = CourseProgressMB;
 
-export type LessonProgressMB = {
-  id: number;
-  student_id: number;
-  lesson_id: number;
-  course_id: number;
-  is_completed: boolean;
-  completed_at: string | null;
-  last_accessed_at: string | null;
-  created_at: string;
-  updated_at: string;
-};
+export type LessonProgressMB = CourseLessonProgressMB;
 
 export type StudentCourseContentMB = {
   course: CourseMB;
   sections: CourseSectionMB[];
   lessons: LessonMB[];
+};
+
+export type LessonMaterialMB = {
+  id: number;
+  lesson_id: number;
+  title: string;
+  file_url: string;
+  file_type: string;
+  file_size: number;
+  created_at: string;
 };
 
 export type AssignmentMB = {

@@ -1,14 +1,22 @@
 import { useState } from "react";
+
 import {
   completeLessonMB,
   markLessonIncompleteMB,
 } from "../api/studentApi";
+
+import type {
+  LessonProgressMB,
+} from "../types/studentTypes";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 type LessonCompletionButtonPropsMB = {
   lessonId: number;
   isCompleted: boolean;
-  onCompletionChange: (completed: boolean) => void;
+  onCompletionChange: (
+    progress: LessonProgressMB,
+  ) => void;
 };
 
 export default function LessonCompletionButtonMB({
@@ -24,13 +32,11 @@ export default function LessonCompletionButtonMB({
     setError("");
 
     try {
-      if (isCompleted) {
-        await markLessonIncompleteMB(lessonId);
-        onCompletionChange(false);
-      } else {
-        await completeLessonMB(lessonId);
-        onCompletionChange(true);
-      }
+      const updatedProgress = isCompleted
+        ? await markLessonIncompleteMB(lessonId)
+        : await completeLessonMB(lessonId);
+
+      onCompletionChange(updatedProgress);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -53,7 +59,9 @@ export default function LessonCompletionButtonMB({
             : "Mark as completed"}
       </button>
 
-      {error && <p className="form-error">{error}</p>}
+      {error && (
+        <p className="form-error">{error}</p>
+      )}
     </div>
   );
 }

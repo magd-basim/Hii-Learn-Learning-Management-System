@@ -1,4 +1,3 @@
-
 import {
   createBrowserRouter,
   Navigate,
@@ -54,6 +53,22 @@ import AssignmentSubmissionsPageMB from "../features/instructor/pages/Assignment
 import GradingPageMB from "../features/instructor/pages/GradingPage";
 import StudentProgressPageMB from "../features/instructor/pages/StudentProgressPage";
 
+import StudentDashboardPageMB from "../features/student/pages/StudentDashboardPage";
+import StudentMyCoursesPageMB from "../features/student/pages/MyCoursesPage";
+import MyAssignmentsPageMB from "../features/student/pages/MyAssignmentsPage";
+import AssignmentDetailsPageMB from "../features/student/pages/AssignmentDetailsPage";
+import SubmitAssignmentPageMB from "../features/student/pages/SubmitAssignmentPage";
+import MySubmissionsPageMB from "../features/student/pages/MySubmissionsPage";
+import MyGradesPageMB from "../features/student/pages/MyGradesPage";
+import MyCertificatesPageMB from "../features/student/pages/MyCertificatesPage";
+import StudentNotificationsPageMB from "../features/student/pages/StudentNotificationsPage";
+
+import LearningPageMB from "../features/student/pages/LearningPage";
+import LessonPageMB from "../features/student/pages/LessonPage";
+import CourseAnnouncementsPageMB from "../features/student/pages/CourseAnnouncementsPage";
+import CourseDiscussionsPageMB from "../features/student/pages/CourseDiscussionsPage";
+import CertificateVerificationPageMB from "../features/student/pages/CertificateVerificationPage";
+
 function protectedPageMB(element: ReactNode) {
   return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
@@ -75,6 +90,10 @@ export const routerMB = createBrowserRouter([
       {
         path: "/courses/:slug",
         element: <CourseDetailsPageMB />,
+      },
+      {
+        path: "/certificates/verify/:verificationCode",
+        element: <CertificateVerificationPageMB />,
       },
       { path: "/login", element: <LoginPageMB /> },
       { path: "/register", element: <RegisterPageMB /> },
@@ -253,15 +272,11 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "assignments",
-        element: (
-          <Navigate to="/instructor/courses" replace />
-        ),
+        element: <Navigate to="/instructor/courses" replace />,
       },
       {
         path: "submissions",
-        element: (
-          <Navigate to="/instructor/courses" replace />
-        ),
+        element: <Navigate to="/instructor/courses" replace />,
       },
     ],
   },
@@ -272,31 +287,55 @@ export const routerMB = createBrowserRouter([
     children: [
       {
         index: true,
-        element: (
-          <FeaturePlaceholderPageMB title="Student Dashboard" />
-        ),
+        element: <StudentDashboardPageMB />,
       },
       {
         path: "courses",
-        element: <MyCoursesPageMB />,
+        element: <StudentMyCoursesPageMB />,
+      },
+      {
+        path: "courses/:courseId/learn",
+        element: <LearningPageMB />,
+      },
+      {
+        path: "courses/:courseId/lessons/:lessonId",
+        element: <LessonPageMB />,
+      },
+      {
+        path: "courses/:courseId/announcements",
+        element: <CourseAnnouncementsPageMB />,
+      },
+      {
+        path: "courses/:courseId/discussions",
+        element: <CourseDiscussionsPageMB />,
       },
       {
         path: "assignments",
-        element: (
-          <FeaturePlaceholderPageMB title="My Assignments" />
-        ),
+        element: <MyAssignmentsPageMB />,
+      },
+      {
+        path: "assignments/:assignmentId",
+        element: <AssignmentDetailsPageMB />,
+      },
+      {
+        path: "assignments/:assignmentId/submit",
+        element: <SubmitAssignmentPageMB />,
+      },
+      {
+        path: "submissions",
+        element: <MySubmissionsPageMB />,
       },
       {
         path: "grades",
-        element: (
-          <FeaturePlaceholderPageMB title="My Grades" />
-        ),
+        element: <MyGradesPageMB />,
       },
       {
         path: "certificates",
-        element: (
-          <FeaturePlaceholderPageMB title="My Certificates" />
-        ),
+        element: <MyCertificatesPageMB />,
+      },
+      {
+        path: "notifications",
+        element: <StudentNotificationsPageMB />,
       },
     ],
   },

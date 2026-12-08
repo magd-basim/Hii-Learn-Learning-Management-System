@@ -8,8 +8,8 @@ import type {
   DiscussionReplyMB,
   DiscussionThreadMB,
   GradeMB,
-  LessonMB,
   LessonProgressMB,
+  LessonMaterialMB,
   NotificationCountMB,
   NotificationMB,
   PaginatedResponseMB,
@@ -24,6 +24,7 @@ import type {
 import type {
   CourseMB,
   CourseSectionMB,
+  LessonMB,
 } from "../../courses/types/courseTypes";
 
 export async function getMyEnrollmentsMB(
@@ -97,6 +98,16 @@ export async function getStudentLessonDetailsMB(
 ) {
   const response = await apiClientMB.get<LessonMB>(
     `/lessons/${lessonId}`,
+  );
+
+  return response.data;
+}
+
+export async function getStudentLessonMaterialsMB(
+  lessonId: number,
+) {
+  const response = await apiClientMB.get<LessonMaterialMB[]>(
+    `/lessons/${lessonId}/materials`,
   );
 
   return response.data;
