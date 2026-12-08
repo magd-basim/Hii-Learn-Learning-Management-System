@@ -2,7 +2,7 @@ import apiClientMB from "../../../lib/axios";
 import type {
   RoleMB,
   RoleCreateRequestMB,
-  RoleAssignmentRequestMB,
+  RoleAssignmentRequestMB,UserRoleAssignmentMB,
 } from "../types/adminTypes";
 
 export async function getRolesMB(
@@ -37,6 +37,23 @@ export async function createRoleMB(
 
   return response.data;
 }
+
+export async function getUserRoleAssignmentsMB(
+  userId: number,
+  activeOnly = false,
+) {
+  const response = await apiClientMB.get<UserRoleAssignmentMB[]>(
+    `/roles/users/${userId}/assignments`,
+    {
+      params: {
+        active_only: activeOnly,
+      },
+    },
+  );
+
+  return response.data;
+}
+
 
 export async function updateRoleMB(
   roleId: number,

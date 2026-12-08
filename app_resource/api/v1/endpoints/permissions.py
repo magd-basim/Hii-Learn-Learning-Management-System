@@ -425,3 +425,37 @@ def remove_permission_denial_endpointMB(
     return {
         "message": "Permission denial removed successfully",
     }
+
+
+@router.get(
+    "/permissions/users/{user_id}/effective",
+    response_model=list[EffectivePermissionResponseSchemaMB],
+)
+def get_user_effective_permissions_endpointMB(
+    user_id: int,
+    scope_type: str = Query(
+        default="system",
+        pattern=r"^(system|course)$",
+    ),
+    scope_id: int | None = Query(
+        default=None,
+        gt=0,
+    ),
+    current_user: UserModelMB = Depends(
+        require_permissionMB("permission.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    authorization_service = AuthorizationServiceMB(db)
+
+    try:
+        return authorization_service.get_user_effective_permissionsMB(
+            user_id=user_id,
+            scope_type=scope_type,
+            scope_id=scope_id,
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid authorization scope",
+        )

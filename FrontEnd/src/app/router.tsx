@@ -15,7 +15,6 @@ import { CoursePermissionGuardMB } from "../components/navigation/CoursePermissi
 
 import UnauthorizedPageMB from "../components/feedback/UnauthorizedPage";
 import NotFoundPageMB from "../components/feedback/NotFoundPage";
-import FeaturePlaceholderPageMB from "../components/common/FeaturePlaceholderPage";
 
 import LoginPageMB from "../features/auth/pages/LoginPage";
 import RegisterPageMB from "../features/auth/pages/RegisterPage";
@@ -33,10 +32,12 @@ import SecuritySettingsPageMB from "../features/users/pages/SecuritySettingsPage
 
 import CourseCatalogPageMB from "../features/courses/pages/CourseCatalogPage";
 import CourseDetailsPageMB from "../features/courses/pages/CourseDetailsPage";
+import LessonPreviewPageMB from "../features/courses/pages/LessonPreviewPage";
 import MyCoursesPageMB from "../features/courses/pages/MyCoursesPage";
 
 import AdminDashboardPageMB from "../features/admin/pages/AdminDashboardPage";
 import ManageUsersPageMB from "../features/admin/pages/ManageUsersPage";
+import AdminUserDetailsPageMB from "../features/admin/pages/AdminUserDetailsPage";
 import ManageRolesPageMB from "../features/admin/pages/ManageRolesPage";
 import ManagePermissionsPageMB from "../features/admin/pages/ManagePermissionsPage";
 import ManageCoursesPageMB from "../features/admin/pages/ManageCoursesPage";
@@ -93,6 +94,10 @@ export const routerMB = createBrowserRouter([
       {
         path: "/courses/:slug",
         element: <CourseDetailsPageMB />,
+      },
+      {
+        path: "/courses/:slug/lessons/:lessonId/preview",
+        element: <LessonPreviewPageMB />,
       },
       {
         path: "/certificates/verify/:verificationCode",
@@ -168,7 +173,7 @@ export const routerMB = createBrowserRouter([
           "permission.read",
           "enrollment.read",
           "audit_logs.read",
-           "course.read",
+          "course.read",
         ]}
       >
         <AdminLayoutMB />
@@ -184,6 +189,14 @@ export const routerMB = createBrowserRouter([
         element: (
           <PermissionGuardMB permission="user.read">
             <ManageUsersPageMB />
+          </PermissionGuardMB>
+        ),
+      },
+      {
+        path: "users/:userId",
+        element: (
+          <PermissionGuardMB permission="user.read">
+            <AdminUserDetailsPageMB />
           </PermissionGuardMB>
         ),
       },

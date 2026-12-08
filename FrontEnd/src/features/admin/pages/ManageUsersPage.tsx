@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 
 import {
   getAdminUsersMB,
@@ -157,17 +158,21 @@ export default function ManageUsersPageMB() {
       key: "actions",
       title: "Actions",
       render: (user) => (
-        canUpdateUsersMB ? (
-          <button
-            type="button"
-            disabled={isUpdating}
-            onClick={() => void handleToggleUserStatusMB(user)}
-          >
-            {user.is_active ? "Deactivate" : "Activate"}
-          </button>
-        ) : (
-          "-"
-        )
+        <div className="table-actions">
+          <Link to={`/admin/users/${user.id}`}>
+            View details
+          </Link>
+
+          {canUpdateUsersMB && (
+            <button
+              type="button"
+              disabled={isUpdating}
+              onClick={() => void handleToggleUserStatusMB(user)}
+            >
+              {user.is_active ? "Deactivate" : "Activate"}
+            </button>
+          )}
+        </div>
       ),
     },
   ];

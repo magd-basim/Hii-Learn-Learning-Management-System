@@ -1,6 +1,7 @@
 import apiClientMB from "../../../lib/axios";
 import type { PermissionMB } from "../types/adminTypes";
 
+import type { EffectivePermissionMB } from "../../auth/types/authTypes";
 export async function getPermissionsMB(
   activeOnly = false,
 ) {

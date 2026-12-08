@@ -260,3 +260,38 @@ def remove_role_assignment_endpointMB(
     return {
         "message": "Role assignment revoked successfully",
     }
+
+@router.get(
+    "/users/{user_id}/assignments",
+    response_model=list[UserRoleAssignmentResponseSchemaMB],
+)
+def get_user_role_assignments_endpointMB(
+    user_id: int,
+    scope_type: str | None = Query(
+        default=None,
+        pattern=r"^(system|course)$",
+    ),
+    scope_id: int | None = Query(
+        default=None,
+        gt=0,
+    ),
+    active_only: bool = False,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("role.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    role_service = RoleServiceMB(db)
+
+    try:
+        return role_service.get_user_rolesMB(
+            user_id=user_id,
+            scope_type=scope_type,
+            scope_id=scope_id,
+            active_only=active_only,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )

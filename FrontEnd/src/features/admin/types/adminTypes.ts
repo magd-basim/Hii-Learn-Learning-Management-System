@@ -44,6 +44,21 @@ export type RoleAssignmentRequestMB = {
   expires_at?: string | null;
 };
 
+
+export type UserRoleAssignmentMB = {
+  id: number;
+  user_id: number;
+  role_id: number;
+  scope_type: "system" | "course";
+  scope_id: number | null;
+  assigned_by_user_id: number | null;
+  assigned_at: string;
+  starts_at: string | null;
+  expires_at: string | null;
+  is_active: boolean;
+};
+
+
 export type AuditLogMB = {
   id: number;
   user_id: number | null;
