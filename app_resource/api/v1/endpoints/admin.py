@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app_resource.api.dependencies import (
-    get_current_authenticated_userMB,
     get_db_sessionMB,
     require_permissionMB,
 )
@@ -12,9 +11,22 @@ from app_resource.schemas.admin import (
     AdminUserListResponseSchemaMB,
     UserStatusUpdateSchemaMB,
 )
-from app_resource.schemas.course import CourseListResponseSchemaMB
-from app_resource.schemas.enrollment import EnrollmentListResponseSchemaMB
-from app_resource.services.admin_service import AdminServiceMB
+from app_resource.schemas.course import (
+    CourseInstructorAssignmentSchemaMB,
+    CourseListResponseSchemaMB,
+    CourseResponseSchemaMB,
+)
+from app_resource.schemas.enrollment import (
+    EnrollmentListResponseSchemaMB,
+    EnrollmentResponseSchemaMB,
+    EnrollmentStatusUpdateSchemaMB,
+)
+from app_resource.services.admin_service import (
+    AdminCourseSectionServiceMB,
+    AdminEnrollmentServiceMB,
+    AdminServiceMB,
+)
+from app_resource.services.course_service import CourseServiceMB
 from app_resource.services.user_service import UserServiceMB
 
 
@@ -27,6 +39,10 @@ router = APIRouter(
 @router.get(
     "/dashboard/statistics",
     response_model=AdminDashboardStatisticsSchemaMB,
+    dependencies=[
+        Depends(require_permissionMB("course.read")),
+        Depends(require_permissionMB("enrollment.read")),
+    ],
 )
 def get_admin_dashboard_statistics_endpointMB(
     current_user: UserModelMB = Depends(
@@ -117,6 +133,133 @@ def get_admin_courses_endpointMB(
 
 
 @router.get(
+    "/courses/{course_id}/instructors",
+    response_model=list[dict],
+)
+def get_admin_course_instructors_endpointMB(
+    course_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.read")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = CourseServiceMB(db)
+
+    return service.get_course_instructorsMB(course_id)
+
+
+@router.post(
+    "/courses/{course_id}/instructors",
+    status_code=201,
+)
+def assign_admin_course_instructor_endpointMB(
+    course_id: int,
+    assignment_data: CourseInstructorAssignmentSchemaMB,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.assign_instructor")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = CourseServiceMB(db)
+
+    assignment = service.assign_instructorMB(
+        course_id=course_id,
+        assignment_data=assignment_data,
+        assigned_by_user_id=current_user.id,
+    )
+
+    return {
+        "message": "Instructor assigned successfully",
+        "assignment_id": assignment.id,
+        "course_id": course_id,
+        "user_id": assignment.user_id,
+        "role_id": assignment.role_id,
+    }
+
+
+@router.delete(
+    "/courses/{course_id}/instructors/{user_id}",
+)
+def remove_admin_course_instructor_endpointMB(
+    course_id: int,
+    user_id: int,
+    role_code: str = Query(
+        default="instructor",
+        pattern=r"^(instructor|assistant_instructor)$",
+    ),
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.assign_instructor")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = CourseServiceMB(db)
+
+    service.remove_instructorMB(
+        course_id=course_id,
+        user_id=user_id,
+        role_code=role_code,
+    )
+
+    return {
+        "message": "Instructor assignment removed successfully",
+    }
+
+
+@router.post(
+    "/courses/{course_id}/publish",
+    response_model=CourseResponseSchemaMB,
+)
+def publish_admin_course_endpointMB(
+    course_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.publish")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = AdminCourseSectionServiceMB(db)
+
+    return service.publish_courseMB(
+        course_id=course_id,
+        user_id=current_user.id,
+    )
+
+
+@router.post(
+    "/courses/{course_id}/unpublish",
+    response_model=CourseResponseSchemaMB,
+)
+def unpublish_admin_course_endpointMB(
+    course_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.publish")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = AdminCourseSectionServiceMB(db)
+
+    return service.unpublish_courseMB(
+        course_id=course_id,
+        user_id=current_user.id,
+    )
+
+
+@router.post(
+    "/courses/{course_id}/archive",
+    response_model=CourseResponseSchemaMB,
+)
+def archive_admin_course_endpointMB(
+    course_id: int,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("course.archive")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = CourseServiceMB(db)
+
+    return service.archive_courseMB(course_id)
+
+
+@router.get(
     "/enrollments",
     response_model=EnrollmentListResponseSchemaMB,
 )
@@ -143,4 +286,25 @@ def get_admin_enrollments_endpointMB(
         course_id=course_id,
         student_id=student_id,
         status=enrollment_status,
+    )
+
+
+@router.patch(
+    "/enrollments/{enrollment_id}/status",
+    response_model=EnrollmentResponseSchemaMB,
+)
+def update_admin_enrollment_status_endpointMB(
+    enrollment_id: int,
+    status_data: EnrollmentStatusUpdateSchemaMB,
+    current_user: UserModelMB = Depends(
+        require_permissionMB("enrollment.update")
+    ),
+    db: Session = Depends(get_db_sessionMB),
+):
+    service = AdminEnrollmentServiceMB(db)
+
+    return service.update_enrollment_statusMB(
+        enrollment_id=enrollment_id,
+        status_data=status_data,
+        requesting_user_id=current_user.id,
     )

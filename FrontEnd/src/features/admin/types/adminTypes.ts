@@ -74,3 +74,15 @@ export type AdminDashboardStatisticsMB = {
   recent_courses: CourseMB[];
   recent_enrollments: EnrollmentMB[];
 };
+
+export type CourseInstructorMB = {
+  assignment_id: number;
+  user_id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  role_id: number;
+  role_code: "instructor" | "assistant_instructor";
+  assigned_at: string;
+};

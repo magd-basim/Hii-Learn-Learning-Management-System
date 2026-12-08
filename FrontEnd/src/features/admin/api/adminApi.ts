@@ -1,8 +1,10 @@
+
 import apiClientMB from "../../../lib/axios";
 
 import type {
   AdminDashboardStatisticsMB,
   AdminPaginatedResponseMB,
+  CourseInstructorMB,
 } from "../types/adminTypes";
 
 import type { UserMB } from "../../auth/types/authTypes";
@@ -67,12 +69,91 @@ export async function getAdminCoursesMB(
   return response.data;
 }
 
+export async function getAdminCourseInstructorsMB(
+  courseId: number,
+) {
+  const response = await apiClientMB.get<CourseInstructorMB[]>(
+    `/admin/courses/${courseId}/instructors`,
+  );
+
+  return response.data;
+}
+
+export async function assignAdminCourseInstructorMB(
+  courseId: number,
+  userId: number,
+  roleCode: "instructor" | "assistant_instructor",
+) {
+  const response = await apiClientMB.post(
+    `/admin/courses/${courseId}/instructors`,
+    {
+      user_id: userId,
+      role_code: roleCode,
+    },
+  );
+
+  return response.data;
+}
+
+export async function removeAdminCourseInstructorMB(
+  courseId: number,
+  userId: number,
+  roleCode: "instructor" | "assistant_instructor",
+) {
+  const response = await apiClientMB.delete(
+    `/admin/courses/${courseId}/instructors/${userId}`,
+    {
+      params: {
+        role_code: roleCode,
+      },
+    },
+  );
+
+  return response.data;
+}
+
+export async function publishAdminCourseMB(courseId: number) {
+  const response = await apiClientMB.post<CourseMB>(
+    `/admin/courses/${courseId}/publish`,
+  );
+
+  return response.data;
+}
+
+export async function unpublishAdminCourseMB(courseId: number) {
+  const response = await apiClientMB.post<CourseMB>(
+    `/admin/courses/${courseId}/unpublish`,
+  );
+
+  return response.data;
+}
+
+export async function archiveAdminCourseMB(courseId: number) {
+  const response = await apiClientMB.post<CourseMB>(
+    `/admin/courses/${courseId}/archive`,
+  );
+
+  return response.data;
+}
+
 export async function getAdminEnrollmentsMB(
   params: AdminEnrollmentListParamsMB = {},
 ) {
   const response = await apiClientMB.get<
     AdminPaginatedResponseMB<EnrollmentMB>
   >("/admin/enrollments", { params });
+
+  return response.data;
+}
+
+export async function updateAdminEnrollmentStatusMB(
+  enrollmentId: number,
+  status: "active" | "cancelled",
+) {
+  const response = await apiClientMB.patch<EnrollmentMB>(
+    `/admin/enrollments/${enrollmentId}/status`,
+    { status },
+  );
 
   return response.data;
 }

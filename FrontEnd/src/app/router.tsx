@@ -168,6 +168,7 @@ export const routerMB = createBrowserRouter([
           "permission.read",
           "enrollment.read",
           "audit_logs.read",
+           "course.read",
         ]}
       >
         <AdminLayoutMB />

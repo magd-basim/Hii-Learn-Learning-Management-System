@@ -1,8 +1,60 @@
 from math import ceil
+
 from sqlalchemy.orm import Session
+
+from app_resource.core.exceptions import PermissionDeniedErrorMB
 from app_resource.repositories.admin_repository import (
     AdminRepositoryMB,
 )
+from app_resource.services.authorization_service import (
+    AuthorizationServiceMB,
+)
+from app_resource.services.course_content_service import (
+    CourseSectionServiceMB,
+)
+from app_resource.services.enrollment_service import (
+    EnrollmentServiceMB,
+)
+
+
+class AdminCourseSectionServiceMB(CourseSectionServiceMB):
+
+    def require_course_permissionMB(
+        self,
+        user_id: int,
+        course_id: int,
+        permission_code: str,
+    ):
+        allowed = self.authorization_service.check_user_permissionMB(
+            user_id=user_id,
+            permission_code=permission_code,
+            scope_type="system",
+        )
+
+        if not allowed:
+            raise PermissionDeniedErrorMB(
+                "You do not have system permission to manage this course"
+            )
+
+
+class AdminEnrollmentServiceMB(EnrollmentServiceMB):
+
+    def require_course_permissionMB(
+        self,
+        user_id: int,
+        course_id: int,
+        permission_code: str,
+    ):
+        allowed = self.authorization_service.check_user_permissionMB(
+            user_id=user_id,
+            permission_code=permission_code,
+            scope_type="system",
+        )
+
+        if not allowed:
+            raise PermissionDeniedErrorMB(
+                "You do not have system permission to manage enrollments"
+            )
 
 
 class AdminServiceMB:
