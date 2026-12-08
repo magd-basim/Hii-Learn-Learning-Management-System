@@ -1,4 +1,4 @@
-
+import type { SessionMB} from "../../auth/types/authTypes";
 import apiClientMB from "../../../lib/axios";
 
 import type {
@@ -8,10 +8,7 @@ import type {
 } from "../types/adminTypes";
 
 import type { UserMB } from "../../auth/types/authTypes";
-import type {
-  CourseMB,
-  EnrollmentMB,
-} from "../../courses/types/courseTypes";
+import type {CourseMB,EnrollmentMB} from "../../courses/types/courseTypes";
 
 type AdminListParamsMB = {
   page?: number;
@@ -78,7 +75,21 @@ export async function getAdminCourseInstructorsMB(
 
   return response.data;
 }
+export async function getAdminUserDetailsMB(userId: number) {
+  const response = await apiClientMB.get<UserMB>(
+    `/users/${userId}`,
+  );
 
+  return response.data;
+}
+
+export async function getAdminUserSessionsMB(userId: number) {
+  const response = await apiClientMB.get<SessionMB[]>(
+    `/admin/users/${userId}/sessions`,
+  );
+
+  return response.data;
+}
 export async function assignAdminCourseInstructorMB(
   courseId: number,
   userId: number,
