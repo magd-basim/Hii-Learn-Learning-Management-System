@@ -5,7 +5,7 @@ import type {
   CourseSectionMB,
   LessonMB,
 } from "../../courses/types/courseTypes";
-
+import "../student.css";
 type CourseLearningLayoutPropsMB = {
   courseId: number;
   courseTitle: string;
