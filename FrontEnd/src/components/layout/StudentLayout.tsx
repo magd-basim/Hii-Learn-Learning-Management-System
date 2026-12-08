@@ -18,10 +18,6 @@ export default function StudentLayoutMB() {
           path: "/student/assignments",
         },
         {
-          label: "My Submissions",
-          path: "/student/submissions",
-        },
-        {
           label: "Grades",
           path: "/student/grades",
         },

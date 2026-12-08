@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
 import { Link, useParams } from "react-router-dom";
 
 import { handleApiErrorMB } from "../../../lib/axios";
@@ -47,8 +52,9 @@ export default function CourseDiscussionsPageMB() {
     try {
       setError("");
 
-      const response: PaginatedResponseMB<DiscussionThreadMB> =
-        await getCourseDiscussionsMB(Number(courseId));
+      const response = await getCourseDiscussionsMB(
+        Number(courseId),
+      );
 
       setThreads(response.items);
     } catch (requestError) {
@@ -59,15 +65,18 @@ export default function CourseDiscussionsPageMB() {
   }
 
   useEffect(() => {
-    loadThreadsMB();
+    setLoading(true);
+    void loadThreadsMB();
   }, [courseId]);
 
   async function handleCreateThreadMB(
-    event: React.FormEvent<HTMLFormElement>,
+    event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
 
-    if (!courseId) return;
+    if (!courseId) {
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -75,8 +84,8 @@ export default function CourseDiscussionsPageMB() {
       setSuccess("");
 
       await createDiscussionThreadMB(Number(courseId), {
-        title: threadTitle,
-        content: threadContent,
+        title: threadTitle.trim(),
+        content: threadContent.trim(),
       });
 
       setThreadTitle("");
@@ -96,7 +105,8 @@ export default function CourseDiscussionsPageMB() {
       setError("");
       setSelectedThread(null);
 
-      const response = await getDiscussionThreadDetailsMB(threadId);
+      const response =
+        await getDiscussionThreadDetailsMB(threadId);
 
       setSelectedThread(response);
     } catch (requestError) {
@@ -105,11 +115,13 @@ export default function CourseDiscussionsPageMB() {
   }
 
   async function handleCreateReplyMB(
-    event: React.FormEvent<HTMLFormElement>,
+    event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
 
-    if (!selectedThread || !replyContent.trim()) return;
+    if (!selectedThread || !replyContent.trim()) {
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -118,16 +130,19 @@ export default function CourseDiscussionsPageMB() {
 
       await createDiscussionReplyMB(
         selectedThread.thread.id,
-        { content: replyContent },
+        {
+          content: replyContent.trim(),
+        },
       );
 
       setReplyContent("");
 
-      const refreshed = await getDiscussionThreadDetailsMB(
-        selectedThread.thread.id,
-      );
+      const refreshedThread =
+        await getDiscussionThreadDetailsMB(
+          selectedThread.thread.id,
+        );
 
-      setSelectedThread(refreshed);
+      setSelectedThread(refreshedThread);
       setSuccess("Reply submitted successfully.");
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -137,7 +152,11 @@ export default function CourseDiscussionsPageMB() {
   }
 
   if (loading) {
-    return <div className="page-loading">Loading discussions...</div>;
+    return (
+      <div className="page-loading">
+        Loading discussions...
+      </div>
+    );
   }
 
   return (
@@ -153,17 +172,32 @@ export default function CourseDiscussionsPageMB() {
         </Link>
       </div>
 
-      {error && <div className="error-state">{error}</div>}
-      {success && <p className="form-success">{success}</p>}
+      {error && (
+        <div className="error-state">
+          {error}
+        </div>
+      )}
 
-      <form className="data-form" onSubmit={handleCreateThreadMB}>
+      {success && (
+        <p className="form-success">
+          {success}
+        </p>
+      )}
+
+      <form
+        className="data-form"
+        onSubmit={handleCreateThreadMB}
+      >
         <h2>Start a discussion</h2>
 
         <label className="form-control">
           Discussion title
+
           <input
             value={threadTitle}
-            onChange={(event) => setThreadTitle(event.target.value)}
+            onChange={(event) =>
+              setThreadTitle(event.target.value)
+            }
             minLength={3}
             maxLength={200}
             required
@@ -172,9 +206,12 @@ export default function CourseDiscussionsPageMB() {
 
         <label className="form-control">
           Discussion content
+
           <textarea
             value={threadContent}
-            onChange={(event) => setThreadContent(event.target.value)}
+            onChange={(event) =>
+              setThreadContent(event.target.value)
+            }
             minLength={5}
             maxLength={20000}
             rows={5}
@@ -187,7 +224,9 @@ export default function CourseDiscussionsPageMB() {
           type="submit"
           disabled={submitting}
         >
-          {submitting ? "Submitting..." : "Create discussion"}
+          {submitting
+            ? "Submitting..."
+            : "Create discussion"}
         </button>
       </form>
 
@@ -200,7 +239,10 @@ export default function CourseDiscussionsPageMB() {
           </div>
         ) : (
           threads.map((thread) => (
-            <article className="data-card" key={thread.id}>
+            <article
+              className="data-card"
+              key={thread.id}
+            >
               <h3>{thread.title}</h3>
               <p>{thread.content}</p>
 
@@ -213,7 +255,9 @@ export default function CourseDiscussionsPageMB() {
               <button
                 type="button"
                 className="ui-button"
-                onClick={() => handleOpenThreadMB(thread.id)}
+                onClick={() =>
+                  void handleOpenThreadMB(thread.id)
+                }
               >
                 Open discussion
               </button>
@@ -234,10 +278,16 @@ export default function CourseDiscussionsPageMB() {
           ) : (
             <div className="data-list">
               {selectedThread.replies.items.map((reply) => (
-                <article className="data-card" key={reply.id}>
+                <article
+                  className="data-card"
+                  key={reply.id}
+                >
                   <p>{reply.content}</p>
+
                   <small>
-                    {new Date(reply.created_at).toLocaleString()}
+                    {new Date(
+                      reply.created_at,
+                    ).toLocaleString()}
                   </small>
                 </article>
               ))}
@@ -251,6 +301,7 @@ export default function CourseDiscussionsPageMB() {
             >
               <label className="form-control">
                 Your reply
+
                 <textarea
                   value={replyContent}
                   onChange={(event) =>
@@ -267,7 +318,9 @@ export default function CourseDiscussionsPageMB() {
                 type="submit"
                 disabled={submitting}
               >
-                {submitting ? "Submitting..." : "Submit reply"}
+                {submitting
+                  ? "Submitting..."
+                  : "Submit reply"}
               </button>
             </form>
           )}

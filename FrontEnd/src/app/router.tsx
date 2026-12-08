@@ -62,15 +62,19 @@ import MySubmissionsPageMB from "../features/student/pages/MySubmissionsPage";
 import MyGradesPageMB from "../features/student/pages/MyGradesPage";
 import MyCertificatesPageMB from "../features/student/pages/MyCertificatesPage";
 import StudentNotificationsPageMB from "../features/student/pages/StudentNotificationsPage";
-
 import LearningPageMB from "../features/student/pages/LearningPage";
 import LessonPageMB from "../features/student/pages/LessonPage";
-import CourseAnnouncementsPageMB from "../features/student/pages/CourseAnnouncementsPage";
-import CourseDiscussionsPageMB from "../features/student/pages/CourseDiscussionsPage";
-import CertificateVerificationPageMB from "../features/student/pages/CertificateVerificationPage";
+
+import CourseAnnouncementsPageMB from "../features/student/components/CourseAnnouncementsPage";
+import CourseDiscussionsPageMB from "../features/student/components/CourseDiscussionsPage";
+import CertificateVerificationPageMB from "../features/student/components/CertificateVerificationPage";
 
 function protectedPageMB(element: ReactNode) {
-  return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
+  return (
+    <ProtectedRouteMB>
+      {element}
+    </ProtectedRouteMB>
+  );
 }
 
 export const routerMB = createBrowserRouter([
@@ -95,8 +99,14 @@ export const routerMB = createBrowserRouter([
         path: "/certificates/verify/:verificationCode",
         element: <CertificateVerificationPageMB />,
       },
-      { path: "/login", element: <LoginPageMB /> },
-      { path: "/register", element: <RegisterPageMB /> },
+      {
+        path: "/login",
+        element: <LoginPageMB />,
+      },
+      {
+        path: "/register",
+        element: <RegisterPageMB />,
+      },
       {
         path: "/forgot-password",
         element: <ForgotPasswordPageMB />,
@@ -272,11 +282,15 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "assignments",
-        element: <Navigate to="/instructor/courses" replace />,
+        element: (
+          <Navigate to="/instructor/courses" replace />
+        ),
       },
       {
         path: "submissions",
-        element: <Navigate to="/instructor/courses" replace />,
+        element: (
+          <Navigate to="/instructor/courses" replace />
+        ),
       },
     ],
   },
@@ -322,7 +336,7 @@ export const routerMB = createBrowserRouter([
         element: <SubmitAssignmentPageMB />,
       },
       {
-        path: "submissions",
+        path: "assignments/:assignmentId/submissions",
         element: <MySubmissionsPageMB />,
       },
       {

@@ -1,5 +1,14 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  useState,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
+
+import {
+  Link,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
 import {
   submitAssignmentMB,
@@ -21,7 +30,7 @@ export default function SubmitAssignmentPageMB() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleFileSelectionMB(
-    event: React.ChangeEvent<HTMLInputElement>,
+    event: ChangeEvent<HTMLInputElement>,
   ) {
     setSelectedFiles(
       Array.from(event.target.files ?? []),
@@ -33,13 +42,19 @@ export default function SubmitAssignmentPageMB() {
   ) {
     event.preventDefault();
 
-    if (!assignmentId) {
-      setError("Assignment ID is missing.");
+    if (
+      !assignmentId ||
+      !Number.isInteger(Number(assignmentId)) ||
+      Number(assignmentId) <= 0
+    ) {
+      setError("Invalid assignment identifier.");
       return;
     }
 
     if (!textAnswer.trim() && selectedFiles.length === 0) {
-      setError("Enter an answer or select at least one file.");
+      setError(
+        "Enter an answer or select at least one file.",
+      );
       return;
     }
 
@@ -83,7 +98,9 @@ export default function SubmitAssignmentPageMB() {
       <h1>Submit Assignment</h1>
 
       {error && (
-        <p className="form-error">{error}</p>
+        <p className="form-error">
+          {error}
+        </p>
       )}
 
       <form
@@ -123,7 +140,8 @@ export default function SubmitAssignmentPageMB() {
             <ul>
               {selectedFiles.map((file, index) => (
                 <li key={`${file.name}-${index}`}>
-                  {file.name} ({Math.ceil(file.size / 1024)} KB)
+                  {file.name} (
+                  {Math.ceil(file.size / 1024)} KB)
                 </li>
               ))}
             </ul>

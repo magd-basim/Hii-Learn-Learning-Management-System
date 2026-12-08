@@ -5,11 +5,15 @@ import { getMyCertificatesMB } from "../api/studentApi";
 import type { CertificateMB } from "../types/studentTypes";
 
 import { handleApiErrorMB } from "../../../lib/axios";
+import { downloadStoredFileMB } from "../components/downloadStoredFile";
 
 export default function MyCertificatesPageMB() {
   const [certificates, setCertificates] = useState<
     CertificateMB[]
   >([]);
+
+  const [downloadingId, setDownloadingId] =
+    useState<number | null>(null);
 
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -45,6 +49,24 @@ export default function MyCertificatesPageMB() {
     };
   }, []);
 
+  async function handleDownloadCertificateMB(
+    certificate: CertificateMB,
+  ) {
+    try {
+      setDownloadingId(certificate.id);
+      setError("");
+
+      await downloadStoredFileMB(
+        certificate.certificate_file_url,
+        `${certificate.certificate_number}.pdf`,
+      );
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
   if (isLoading) {
     return <p>Loading certificates...</p>;
   }
@@ -54,11 +76,15 @@ export default function MyCertificatesPageMB() {
       <h1>My Certificates</h1>
 
       {error && (
-        <p className="form-error">{error}</p>
+        <p className="form-error">
+          {error}
+        </p>
       )}
 
       {!error && certificates.length === 0 && (
-        <p>No certificates have been issued to you yet.</p>
+        <p>
+          No certificates have been issued to you yet.
+        </p>
       )}
 
       <div className="data-list">
@@ -86,15 +112,20 @@ export default function MyCertificatesPageMB() {
 
             {certificate.status === "active" && (
               <>
-                <p>
-                  <a
-                    href={certificate.certificate_file_url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open certificate
-                  </a>
-                </p>
+                <button
+                  type="button"
+                  className="ui-button"
+                  disabled={downloadingId !== null}
+                  onClick={() =>
+                    void handleDownloadCertificateMB(
+                      certificate,
+                    )
+                  }
+                >
+                  {downloadingId === certificate.id
+                    ? "Downloading..."
+                    : "Download certificate"}
+                </button>
 
                 <p>
                   <Link
