@@ -1,22 +1,43 @@
+
 import { useState, type FormEvent } from "react";
-import { getCourseDetailsMB } from "../../courses/api/courseApi";
+
+import apiClientMB from "../../../lib/axios";
+
 import type { CourseMB } from "../../courses/types/courseTypes";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function ManageCoursesPageMB() {
-  const [courseSlug, setCourseSlug] = useState("");
+  const [courseId, setCourseId] = useState("");
   const [course, setCourse] = useState<CourseMB | null>(null);
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleSearchMB(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const normalizedCourseId = Number(courseId);
+
+    if (
+      !Number.isInteger(normalizedCourseId) ||
+      normalizedCourseId <= 0
+    ) {
+      setError("Enter a valid course ID.");
+      setCourse(null);
+      return;
+    }
+
     setCourse(null);
     setError("");
     setIsLoading(true);
 
     try {
-      setCourse(await getCourseDetailsMB(courseSlug.trim()));
+      const response = await apiClientMB.get<CourseMB>(
+        `/courses/${normalizedCourseId}`,
+      );
+
+      setCourse(response.data);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -29,11 +50,15 @@ export default function ManageCoursesPageMB() {
       <h1>Manage Courses</h1>
 
       <form className="data-form" onSubmit={handleSearchMB}>
-        <label htmlFor="course-slug">Public course slug</label>
+        <label htmlFor="course-id">Course ID</label>
+
         <input
-          id="course-slug"
-          value={courseSlug}
-          onChange={(event) => setCourseSlug(event.target.value)}
+          id="course-id"
+          type="number"
+          min="1"
+          step="1"
+          value={courseId}
+          onChange={(event) => setCourseId(event.target.value)}
           required
         />
 
@@ -47,6 +72,8 @@ export default function ManageCoursesPageMB() {
       {course && (
         <article className="data-card">
           <h2>{course.title}</h2>
+
+          <p>ID: {course.id}</p>
           <p>Slug: {course.slug}</p>
           <p>Status: {course.status}</p>
           <p>Visibility: {course.visibility}</p>
@@ -57,7 +84,8 @@ export default function ManageCoursesPageMB() {
 
       <p className="implementation-note">
         Global course listing and administrative course operations
-        require additional backend endpoints.
+        require additional backend endpoints or permission-scoped
+        management operations.
       </p>
     </section>
   );

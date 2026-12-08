@@ -1,4 +1,3 @@
-
 import DashboardLayoutMB from "./DashboardLayout";
 
 export default function InstructorLayoutMB() {
@@ -9,12 +8,10 @@ export default function InstructorLayoutMB() {
         {
           label: "Dashboard",
           path: "/instructor",
-          permission: "course.read",
         },
         {
           label: "My Courses",
           path: "/instructor/courses",
-          permission: "course.read",
         },
         {
           label: "Create Course",

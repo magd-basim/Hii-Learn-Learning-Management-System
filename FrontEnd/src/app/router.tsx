@@ -1,3 +1,4 @@
+
 import {
   createBrowserRouter,
   Navigate,
@@ -11,6 +12,7 @@ import StudentLayoutMB from "../components/layout/StudentLayout";
 
 import { ProtectedRouteMB } from "../components/navigation/ProtectedRoute";
 import { PermissionGuardMB } from "../components/navigation/PermissionGuard";
+import { CoursePermissionGuardMB } from "../components/navigation/CoursePermissionGuard";
 
 import UnauthorizedPageMB from "../components/feedback/UnauthorizedPage";
 import NotFoundPageMB from "../components/feedback/NotFoundPage";
@@ -167,6 +169,7 @@ export const routerMB = createBrowserRouter([
           "user.read",
           "role.read",
           "permission.read",
+          "enrollment.read",
           "audit_logs.read",
         ]}
       >
@@ -212,7 +215,11 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "enrollments",
-        element: <ManageEnrollmentsPageMB />,
+        element: (
+          <PermissionGuardMB permission="enrollment.read">
+            <ManageEnrollmentsPageMB />
+          </PermissionGuardMB>
+        ),
       },
       {
         path: "audit-logs",
@@ -227,18 +234,7 @@ export const routerMB = createBrowserRouter([
 
   {
     path: "/instructor",
-    element: protectedPageMB(
-      <PermissionGuardMB
-        anyPermissions={[
-          "course.read",
-          "course.create",
-          "assignment.read",
-          "submission.read",
-        ]}
-      >
-        <InstructorLayoutMB />
-      </PermissionGuardMB>,
-    ),
+    element: protectedPageMB(<InstructorLayoutMB />),
     children: [
       {
         index: true,
@@ -250,27 +246,51 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "courses/create",
-        element: <CreateCoursePageMB />,
+        element: (
+          <PermissionGuardMB permission="course.create">
+            <CreateCoursePageMB />
+          </PermissionGuardMB>
+        ),
       },
       {
         path: "courses/:courseId/edit",
-        element: <EditCoursePageMB />,
+        element: (
+          <CoursePermissionGuardMB permission="course.update">
+            <EditCoursePageMB />
+          </CoursePermissionGuardMB>
+        ),
       },
       {
         path: "courses/:courseId/content",
-        element: <CourseContentManagementPageMB />,
+        element: (
+          <CoursePermissionGuardMB permission="course.update">
+            <CourseContentManagementPageMB />
+          </CoursePermissionGuardMB>
+        ),
       },
       {
         path: "courses/:courseId/students",
-        element: <CourseStudentsPageMB />,
+        element: (
+          <CoursePermissionGuardMB permission="enrollment.read">
+            <CourseStudentsPageMB />
+          </CoursePermissionGuardMB>
+        ),
       },
       {
         path: "courses/:courseId/assignments",
-        element: <AssignmentManagementPageMB />,
+        element: (
+          <CoursePermissionGuardMB permission="assignment.read">
+            <AssignmentManagementPageMB />
+          </CoursePermissionGuardMB>
+        ),
       },
       {
         path: "courses/:courseId/progress",
-        element: <StudentProgressPageMB />,
+        element: (
+          <CoursePermissionGuardMB permission="course.read">
+            <StudentProgressPageMB />
+          </CoursePermissionGuardMB>
+        ),
       },
       {
         path: "assignments/:assignmentId/submissions",

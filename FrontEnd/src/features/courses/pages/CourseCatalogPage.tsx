@@ -1,28 +1,37 @@
+
 import { useEffect, useState } from "react";
+
 import {
   getCoursesMB,
 } from "../api/courseApi";
+
 import type {
   CourseMB,
   CourseListResponseMB,
 } from "../types/courseTypes";
+
 import CourseListMB from "../components/CourseList";
 import CourseSearchBarMB from "../components/CourseSearchBar";
 import CourseFiltersMB from "../components/CourseFilters";
+
 import PaginationMB from "../../../components/common/Pagination";
 import LoadingSpinnerMB from "../../../components/feedback/LoadingSpinner";
 import ErrorStateMB from "../../../components/feedback/ErrorState";
 import EmptyStateMB from "../../../components/feedback/EmptyState";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function CourseCatalogPageMB() {
   const [result, setResult] = useState<CourseListResponseMB | null>(
     null,
   );
+
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -60,7 +69,7 @@ export default function CourseCatalogPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, [page, search, level]);
+  }, [page, search, level, reloadKey]);
 
   function handleSearchMB() {
     setPage(1);
@@ -70,6 +79,10 @@ export default function CourseCatalogPageMB() {
   function handleLevelChangeMB(value: string) {
     setPage(1);
     setLevel(value);
+  }
+
+  function handleRetryMB() {
+    setReloadKey((current) => current + 1);
   }
 
   if (isLoading && !result) {
@@ -96,7 +109,7 @@ export default function CourseCatalogPageMB() {
       {error ? (
         <ErrorStateMB
           message={error}
-          onRetry={() => setPage((current) => current)}
+          onRetry={handleRetryMB}
         />
       ) : result?.items.length ? (
         <>

@@ -34,6 +34,7 @@ export default function AdminLayoutMB() {
         {
           label: "Enrollments",
           path: "/admin/enrollments",
+          permission: "enrollment.read",
         },
         {
           label: "Audit Logs",

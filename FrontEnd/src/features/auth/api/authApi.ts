@@ -1,3 +1,4 @@
+
 import apiClientMB from "../../../lib/axios";
 
 import type {
@@ -84,13 +85,30 @@ export async function logoutAllUserSessionsMB() {
 
 export async function getCurrentUserMB() {
   const response = await apiClientMB.get<UserMB>("/users/me");
+
   return response.data;
 }
 
-export async function getCurrentUserPermissionsMB() {
+export async function getCurrentUserPermissionsMB(
+  scopeType: "system" | "course" = "system",
+  scopeId?: number,
+) {
+  const params: {
+    scope_type: "system" | "course";
+    scope_id?: number;
+  } = {
+    scope_type: scopeType,
+  };
+
+  if (scopeId !== undefined) {
+    params.scope_id = scopeId;
+  }
+
   const response = await apiClientMB.get<
     EffectivePermissionMB[]
-  >("/permissions/users/me/permissions");
+  >("/permissions/users/me/permissions", {
+    params,
+  });
 
   return response.data;
 }

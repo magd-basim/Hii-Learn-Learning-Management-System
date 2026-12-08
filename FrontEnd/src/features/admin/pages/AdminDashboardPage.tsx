@@ -1,17 +1,31 @@
+
 import { useEffect, useState } from "react";
+
 import { getAuditLogsMB } from "../api/auditApi";
 import type { AuditLogMB } from "../types/adminTypes";
+
 import { handleApiErrorMB } from "../../../lib/axios";
+import { useAuthMB } from "../../auth/context/AuthContext";
 
 export default function AdminDashboardPageMB() {
+  const { hasPermissionMB } = useAuthMB();
+
   const [recentLogs, setRecentLogs] = useState<AuditLogMB[]>([]);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+
+  const canReadAuditLogsMB =
+    hasPermissionMB("audit_logs.read");
 
   useEffect(() => {
     let isMountedMB = true;
 
     async function loadDashboardMB() {
+      if (!canReadAuditLogsMB) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
         const result = await getAuditLogsMB({
           limit: 10,
@@ -37,7 +51,7 @@ export default function AdminDashboardPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, []);
+  }, [canReadAuditLogsMB]);
 
   return (
     <section className="page-section">
@@ -51,7 +65,11 @@ export default function AdminDashboardPageMB() {
 
       <h2>Recent system activity</h2>
 
-      {isLoading ? (
+      {!canReadAuditLogsMB ? (
+        <p>
+          You do not have permission to view system audit logs.
+        </p>
+      ) : isLoading ? (
         <p>Loading activity...</p>
       ) : recentLogs.length === 0 ? (
         <p>No audit events were returned.</p>
@@ -60,7 +78,9 @@ export default function AdminDashboardPageMB() {
           {recentLogs.map((log) => (
             <article className="data-card" key={log.id}>
               <strong>{log.action}</strong>
+
               <p>{log.description}</p>
+
               <small>
                 {new Date(log.created_at).toLocaleString()}
               </small>

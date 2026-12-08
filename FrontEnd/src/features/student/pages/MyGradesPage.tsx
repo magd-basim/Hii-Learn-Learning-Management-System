@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import {
@@ -33,11 +34,8 @@ export default function MyGradesPageMB() {
       setError("");
 
       try {
-        const enrollmentResponse = await getMyEnrollmentsMB(
-          1,
-          100,
-          "active",
-        );
+        const enrollmentResponse =
+          await getMyEnrollmentsMB(1, 100);
 
         const responses = await Promise.all(
           enrollmentResponse.items.map(async (enrollment) => {

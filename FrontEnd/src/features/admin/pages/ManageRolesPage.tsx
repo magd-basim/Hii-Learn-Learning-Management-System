@@ -1,23 +1,36 @@
+
 import { useEffect, useState, type FormEvent } from "react";
+
 import {
   createRoleMB,
   getRolesMB,
   updateRoleMB,
 } from "../api/roleApi";
+
 import type { RoleMB } from "../types/adminTypes";
+
 import { handleApiErrorMB } from "../../../lib/axios";
+import { useAuthMB } from "../../auth/context/AuthContext";
+
 import TableMB from "../../../components/common/Table";
 import type { TableColumnMB } from "../../../components/common/Table";
 import StatusBadgeMB from "../../../components/common/StatusBadge";
 
 export default function ManageRolesPageMB() {
+  const { hasPermissionMB } = useAuthMB();
+
+  const canCreateRoleMB = hasPermissionMB("role.create");
+  const canUpdateRoleMB = hasPermissionMB("role.update");
+
   const [roles, setRoles] = useState<RoleMB[]>([]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
+
   const [scopeType, setScopeType] = useState<"system" | "course">(
     "system",
   );
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -44,6 +57,12 @@ export default function ManageRolesPageMB() {
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+
+    if (!canCreateRoleMB) {
+      setError("You do not have permission to create roles.");
+      return;
+    }
+
     setError("");
     setMessage("");
     setIsSubmitting(true);
@@ -59,7 +78,9 @@ export default function ManageRolesPageMB() {
       setName("");
       setCode("");
       setDescription("");
+
       setMessage("Role created successfully.");
+
       await loadRolesMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -69,13 +90,19 @@ export default function ManageRolesPageMB() {
   }
 
   async function handleToggleRoleMB(role: RoleMB) {
-    if (role.is_system && role.code === "super_admin") {
+    if (!canUpdateRoleMB) {
+      setError("You do not have permission to update roles.");
+      return;
+    }
+
+    if (role.code === "super_admin" && role.is_active) {
       setError("The super_admin role cannot be deactivated.");
       return;
     }
 
     setError("");
     setMessage("");
+    setIsSubmitting(true);
 
     try {
       await updateRoleMB(role.id, {
@@ -83,9 +110,12 @@ export default function ManageRolesPageMB() {
       });
 
       setMessage("Role updated successfully.");
+
       await loadRolesMB();
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -123,15 +153,20 @@ export default function ManageRolesPageMB() {
       key: "actions",
       title: "Actions",
       render: (role) => (
-        <button
-          type="button"
-          disabled={
-            role.code === "super_admin" && role.is_active
-          }
-          onClick={() => void handleToggleRoleMB(role)}
-        >
-          {role.is_active ? "Deactivate" : "Activate"}
-        </button>
+        canUpdateRoleMB ? (
+          <button
+            type="button"
+            disabled={
+              isSubmitting ||
+              (role.code === "super_admin" && role.is_active)
+            }
+            onClick={() => void handleToggleRoleMB(role)}
+          >
+            {role.is_active ? "Deactivate" : "Activate"}
+          </button>
+        ) : (
+          "-"
+        )
       ),
     },
   ];
@@ -143,52 +178,56 @@ export default function ManageRolesPageMB() {
       {error && <p className="form-error">{error}</p>}
       {message && <p className="form-success">{message}</p>}
 
-      <form
-        className="data-form"
-        onSubmit={handleCreateRoleMB}
-      >
-        <h2>Create role</h2>
-
-        <label>Name</label>
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          minLength={2}
-          maxLength={100}
-          required
-        />
-
-        <label>Code</label>
-        <input
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          pattern="[a-z][a-z0-9_]*"
-          minLength={2}
-          maxLength={100}
-          required
-        />
-
-        <label>Description</label>
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-
-        <label>Scope</label>
-        <select
-          value={scopeType}
-          onChange={(event) =>
-            setScopeType(event.target.value as "system" | "course")
-          }
+      {canCreateRoleMB && (
+        <form
+          className="data-form"
+          onSubmit={handleCreateRoleMB}
         >
-          <option value="system">System</option>
-          <option value="course">Course</option>
-        </select>
+          <h2>Create role</h2>
 
-        <button type="submit" disabled={isSubmitting}>
-          Create role
-        </button>
-      </form>
+          <label>Name</label>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            minLength={2}
+            maxLength={100}
+            required
+          />
+
+          <label>Code</label>
+          <input
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            pattern="[a-z][a-z0-9_]*"
+            minLength={2}
+            maxLength={100}
+            required
+          />
+
+          <label>Description</label>
+          <textarea
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+
+          <label>Scope</label>
+          <select
+            value={scopeType}
+            onChange={(event) =>
+              setScopeType(
+                event.target.value as "system" | "course",
+              )
+            }
+          >
+            <option value="system">System</option>
+            <option value="course">Course</option>
+          </select>
+
+          <button type="submit" disabled={isSubmitting}>
+            Create role
+          </button>
+        </form>
+      )}
 
       <h2>Existing roles</h2>
 
