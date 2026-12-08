@@ -1,3 +1,4 @@
+
 import apiClientMB from "../../../lib/axios";
 import type {
   CourseListResponseMB,
@@ -60,6 +61,30 @@ export async function getCourseSectionsMB(courseId: number) {
 export async function getSectionLessonsMB(sectionId: number) {
   const response = await apiClientMB.get<LessonMB[]>(
     `/sections/${sectionId}/lessons`,
+  );
+
+  return response.data;
+}
+
+export async function getPublicCourseSectionsMB(courseId: number) {
+  const response = await apiClientMB.get<CourseSectionMB[]>(
+    `/public/courses/${courseId}/sections`,
+  );
+
+  return response.data;
+}
+
+export async function getPublicSectionLessonsMB(sectionId: number) {
+  const response = await apiClientMB.get<LessonMB[]>(
+    `/public/sections/${sectionId}/lessons`,
+  );
+
+  return response.data;
+}
+
+export async function getLessonPreviewMB(lessonId: number) {
+  const response = await apiClientMB.get<LessonMB>(
+    `/lessons/${lessonId}/preview`,
   );
 
   return response.data;

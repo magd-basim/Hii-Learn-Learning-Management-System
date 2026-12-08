@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
@@ -5,7 +6,9 @@ import PublicLayoutMB from "../components/layout/PublicLayout";
 import AdminLayoutMB from "../components/layout/AdminLayout";
 import InstructorLayoutMB from "../components/layout/InstructorLayout";
 import StudentLayoutMB from "../components/layout/StudentLayout";
+
 import HomePageMB from "../features/home/pages/HomePage";
+
 import { ProtectedRouteMB } from "../components/navigation/ProtectedRoute";
 import { PermissionGuardMB } from "../components/navigation/PermissionGuard";
 import { CoursePermissionGuardMB } from "../components/navigation/CoursePermissionGuard";
@@ -81,9 +84,7 @@ export const routerMB = createBrowserRouter([
     children: [
       {
         path: "/",
-        element: (
-          <FeaturePlaceholderPageMB title="Welcome to Hii Learn" />
-        ),
+        element: <HomePageMB />,
       },
       {
         path: "/courses",

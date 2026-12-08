@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -6,14 +5,14 @@ import type {
   LessonMB,
 } from "../types/courseTypes";
 import {
-  getCourseSectionsMB,
-  getSectionLessonsMB,
+  getPublicCourseSectionsMB,
+  getPublicSectionLessonsMB,
 } from "../api/courseApi";
 import { handleApiErrorMB } from "../../../lib/axios";
-import { useAuthMB } from "../../auth/context/AuthContext";
 
 type CourseCurriculumPropsMB = {
   courseId: number;
+  courseSlug: string;
 };
 
 type SectionWithLessonsMB = {
@@ -23,9 +22,8 @@ type SectionWithLessonsMB = {
 
 export default function CourseCurriculumMB({
   courseId,
+  courseSlug,
 }: CourseCurriculumPropsMB) {
-  const { isAuthenticated } = useAuthMB();
-
   const [sections, setSections] = useState<
     SectionWithLessonsMB[]
   >([]);
@@ -36,18 +34,17 @@ export default function CourseCurriculumMB({
     let isMountedMB = true;
 
     async function loadCurriculumMB() {
-      if (!isAuthenticated) {
-        setIsLoading(false);
-        return;
-      }
+      setIsLoading(true);
+      setError("");
 
       try {
-        const sectionItems = await getCourseSectionsMB(courseId);
+        const sectionItems =
+          await getPublicCourseSectionsMB(courseId);
 
         const sectionResults = await Promise.all(
           sectionItems.map(async (section) => ({
             section,
-            lessons: await getSectionLessonsMB(section.id),
+            lessons: await getPublicSectionLessonsMB(section.id),
           })),
         );
 
@@ -70,24 +67,25 @@ export default function CourseCurriculumMB({
     return () => {
       isMountedMB = false;
     };
-  }, [courseId, isAuthenticated]);
+  }, [courseId]);
 
-  if (!isAuthenticated) {
+  if (isLoading) {
     return (
-      <section className="course-curriculum">
+      <section className="course-curriculum" aria-busy="true">
         <h2>Course curriculum</h2>
-        <p>
-          <Link to="/login">
-            Sign in
-          </Link>
-          {" "}to view the available sections and lessons.
-        </p>
+        <p>Loading curriculum...</p>
       </section>
     );
   }
 
-  if (isLoading) return <p>Loading curriculum...</p>;
-  if (error) return <p className="form-error">{error}</p>;
+  if (error) {
+    return (
+      <section className="course-curriculum">
+        <h2>Course curriculum</h2>
+        <p className="form-error" role="alert">{error}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="course-curriculum">
@@ -102,17 +100,24 @@ export default function CourseCurriculumMB({
 
             {section.description && <p>{section.description}</p>}
 
-            <ul>
-              {lessons.map((lesson) => (
-                <li key={lesson.id}>
-                  {lesson.title}
-                  {lesson.is_preview && (
+            {lessons.length === 0 ? (
+              <p>No preview lessons are available in this section.</p>
+            ) : (
+              <ul>
+                {lessons.map((lesson) => (
+                  <li key={lesson.id}>
+                    <Link
+                      to={`/courses/${encodeURIComponent(courseSlug)}/lessons/${lesson.id}/preview`}
+                    >
+                      {lesson.title}
+                    </Link>
+
                     <span className="preview-label">Preview</span>
-                  )}
-                  <span>{lesson.duration_minutes} min</span>
-                </li>
-              ))}
-            </ul>
+                    <span>{lesson.duration_minutes} min</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </article>
         ))
       )}

@@ -75,7 +75,10 @@ export default function CourseDetailsPageMB() {
 
       <CourseEnrollmentButtonMB courseId={course.id} />
 
-      <CourseCurriculumMB courseId={course.id} />
+      <CourseCurriculumMB
+      courseId={course.id}
+      courseSlug={course.slug}
+/> 
     </section>
   );
 }
