@@ -1,6 +1,7 @@
-
 let accessTokenMB: string | null = null;
-let authenticationFailureHandlerMB: (() => void) | null = null;
+
+let authenticationFailureHandlerMB:
+  (() => void) | null = null;
 
 const REFRESH_TOKEN_KEY_MB = "hii_learn_refresh_token";
 
@@ -9,10 +10,14 @@ export function getAccessTokenMB(): string | null {
 }
 
 export function getRefreshTokenMB(): string | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") {
+    return null;
+  }
 
   try {
-    return window.sessionStorage.getItem(REFRESH_TOKEN_KEY_MB);
+    return window.sessionStorage.getItem(
+      REFRESH_TOKEN_KEY_MB,
+    );
   } catch {
     return null;
   }
@@ -24,19 +29,33 @@ export function setTokensMB(
 ): void {
   accessTokenMB = accessToken;
 
-  if (typeof window !== "undefined") {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
     window.sessionStorage.setItem(
       REFRESH_TOKEN_KEY_MB,
       refreshToken,
     );
+  } catch {
+    // Keep the access token in memory if storage is unavailable.
   }
 }
 
 export function clearTokensMB(): void {
   accessTokenMB = null;
 
-  if (typeof window !== "undefined") {
-    window.sessionStorage.removeItem(REFRESH_TOKEN_KEY_MB);
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.removeItem(
+      REFRESH_TOKEN_KEY_MB,
+    );
+  } catch {
+    // Authentication state is still cleared from memory.
   }
 }
 
@@ -48,5 +67,6 @@ export function setAuthenticationFailureHandlerMB(
 
 export function notifyAuthenticationFailureMB(): void {
   clearTokensMB();
+
   authenticationFailureHandlerMB?.();
 }

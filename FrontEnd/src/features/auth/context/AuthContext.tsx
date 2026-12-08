@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useCallback,
@@ -58,6 +59,11 @@ type AuthProviderPropsMB = {
   children: ReactNode;
 };
 
+type AuthenticationInitializationResultMB = {
+  user: UserMB;
+  permissions: EffectivePermissionMB[];
+} | null;
+
 function isTokenResponseMB(
   response: LoginResponseMB,
 ): response is TokenResponseMB {
@@ -71,12 +77,16 @@ export function AuthProviderMB({
   children,
 }: AuthProviderPropsMB) {
   const [user, setUser] = useState<UserMB | null>(null);
+
   const [permissions, setPermissions] = useState<
     EffectivePermissionMB[]
   >([]);
+
   const [isInitializing, setIsInitializing] = useState(true);
 
-  const initializationStartedMB = useRef(false);
+  const initializationPromiseMB = useRef<
+    Promise<AuthenticationInitializationResultMB> | null
+  >(null);
 
   const clearAuthenticationMB = useCallback(() => {
     clearTokensMB();
@@ -110,53 +120,61 @@ export function AuthProviderMB({
   }, []);
 
   useEffect(() => {
-    if (initializationStartedMB.current) {
-      return;
-    }
-
-    initializationStartedMB.current = true;
-
     let isMountedMB = true;
 
-    async function initializeAuthenticationMB() {
-      try {
-        const refreshToken = getRefreshTokenMB();
+    async function initializeAuthenticationMB():
+      Promise<AuthenticationInitializationResultMB> {
+      const refreshToken = getRefreshTokenMB();
 
-        if (!refreshToken) {
+      if (!refreshToken) {
+        return null;
+      }
+
+      const tokenResponse = await refreshUserTokenMB(
+        refreshToken,
+      );
+
+      setTokensMB(
+        tokenResponse.access_token,
+        tokenResponse.refresh_token,
+      );
+
+      const [currentUser, currentPermissions] =
+        await Promise.all([
+          getCurrentUserMB(),
+          getCurrentUserPermissionsMB(),
+        ]);
+
+      return {
+        user: currentUser,
+        permissions: currentPermissions,
+      };
+    }
+
+    if (!initializationPromiseMB.current) {
+      initializationPromiseMB.current =
+        initializeAuthenticationMB();
+    }
+
+    void initializationPromiseMB.current
+      .then((result) => {
+        if (!isMountedMB || !result) {
           return;
         }
 
-        const tokenResponse = await refreshUserTokenMB(
-          refreshToken,
-        );
-
-        setTokensMB(
-          tokenResponse.access_token,
-          tokenResponse.refresh_token,
-        );
-
-        const [currentUser, currentPermissions] =
-          await Promise.all([
-            getCurrentUserMB(),
-            getCurrentUserPermissionsMB(),
-          ]);
-
-        if (isMountedMB) {
-          setUser(currentUser);
-          setPermissions(currentPermissions);
-        }
-      } catch {
+        setUser(result.user);
+        setPermissions(result.permissions);
+      })
+      .catch(() => {
         if (isMountedMB) {
           clearAuthenticationMB();
         }
-      } finally {
+      })
+      .finally(() => {
         if (isMountedMB) {
           setIsInitializing(false);
         }
-      }
-    }
-
-    void initializeAuthenticationMB();
+      });
 
     return () => {
       isMountedMB = false;
