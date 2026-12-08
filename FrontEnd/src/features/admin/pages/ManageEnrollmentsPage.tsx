@@ -1,7 +1,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { getAdminEnrollmentsMB } from "../api/adminApi";
+import {
+  getAdminEnrollmentsMB,
+  updateAdminEnrollmentStatusMB,
+} from "../api/adminApi";
+
 import type { AdminPaginatedResponseMB } from "../types/adminTypes";
 import type { EnrollmentMB } from "../../courses/types/courseTypes";
 
@@ -10,8 +14,14 @@ import type { TableColumnMB } from "../../../components/common/Table";
 import StatusBadgeMB from "../../../components/common/StatusBadge";
 
 import { handleApiErrorMB } from "../../../lib/axios";
+import { useAuthMB } from "../../auth/context/AuthContext";
 
 export default function ManageEnrollmentsPageMB() {
+  const { hasPermissionMB } = useAuthMB();
+
+  const canUpdateEnrollmentsMB =
+    hasPermissionMB("enrollment.update");
+
   const [result, setResult] =
     useState<AdminPaginatedResponseMB<EnrollmentMB> | null>(null);
 
@@ -24,7 +34,10 @@ export default function ManageEnrollmentsPageMB() {
 
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [updatingEnrollmentId, setUpdatingEnrollmentId] =
+    useState<number | null>(null);
 
   async function loadEnrollmentsMB(
     requestedPage = page,
@@ -116,6 +129,44 @@ export default function ManageEnrollmentsPageMB() {
     );
   }
 
+  async function handleEnrollmentStatusMB(
+    enrollment: EnrollmentMB,
+    newStatus: "active" | "cancelled",
+  ) {
+    if (!canUpdateEnrollmentsMB) {
+      setError("You do not have permission to update enrollments.");
+      return;
+    }
+
+    if (
+      newStatus === "cancelled" &&
+      !window.confirm(
+        `Cancel enrollment #${enrollment.id}?`,
+      )
+    ) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setUpdatingEnrollmentId(enrollment.id);
+
+    try {
+      await updateAdminEnrollmentStatusMB(
+        enrollment.id,
+        newStatus,
+      );
+
+      setMessage("Enrollment status updated successfully.");
+
+      await loadEnrollmentsMB();
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setUpdatingEnrollmentId(null);
+    }
+  }
+
   const columns: TableColumnMB<EnrollmentMB>[] = [
     {
       key: "id",
@@ -153,6 +204,56 @@ export default function ManageEnrollmentsPageMB() {
           ? new Date(enrollment.completed_at).toLocaleString()
           : "-",
     },
+    {
+      key: "actions",
+      title: "Actions",
+      render: (enrollment) => {
+        if (!canUpdateEnrollmentsMB) return "-";
+
+        if (
+          enrollment.status === "completed" ||
+          enrollment.status === "cancelled"
+        ) {
+          return "-";
+        }
+
+        return (
+          <div className="action-list">
+            {enrollment.status === "pending" && (
+              <button
+                type="button"
+                disabled={
+                  updatingEnrollmentId === enrollment.id
+                }
+                onClick={() =>
+                  void handleEnrollmentStatusMB(
+                    enrollment,
+                    "active",
+                  )
+                }
+              >
+                Activate
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={
+                updatingEnrollmentId === enrollment.id
+              }
+              onClick={() =>
+                void handleEnrollmentStatusMB(
+                  enrollment,
+                  "cancelled",
+                )
+              }
+            >
+              Cancel
+            </button>
+          </div>
+        );
+      },
+    },
   ];
 
   return (
@@ -160,6 +261,7 @@ export default function ManageEnrollmentsPageMB() {
       <h1>Manage Enrollments</h1>
 
       {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-success">{message}</p>}
 
       <form className="filter-bar" onSubmit={handleSearchMB}>
         <input
