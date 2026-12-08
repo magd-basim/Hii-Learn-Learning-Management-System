@@ -21,16 +21,6 @@ export default function InstructorLayoutMB() {
           path: "/instructor/courses/create",
           permission: "course.create",
         },
-        {
-          label: "Assignments",
-          path: "/instructor/assignments",
-          permission: "assignment.read",
-        },
-        {
-          label: "Submissions",
-          path: "/instructor/submissions",
-          permission: "submission.read",
-        },
       ]}
     />
   );

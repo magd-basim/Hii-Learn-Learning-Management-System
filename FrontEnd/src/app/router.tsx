@@ -1,5 +1,7 @@
+
 import {
   createBrowserRouter,
+  Navigate,
   type ReactNode,
 } from "react-router-dom";
 
@@ -41,6 +43,17 @@ import ManageCoursesPageMB from "../features/admin/pages/ManageCoursesPage";
 import ManageEnrollmentsPageMB from "../features/admin/pages/ManageEnrollmentsPage";
 import SystemAuditLogsPageMB from "../features/admin/pages/SystemAuditLogsPage";
 
+import InstructorDashboardPageMB from "../features/instructor/pages/InstructorDashboardPage";
+import InstructorCoursesPageMB from "../features/instructor/pages/InstructorCoursesPage";
+import CreateCoursePageMB from "../features/instructor/pages/CreateCoursePage";
+import EditCoursePageMB from "../features/instructor/pages/EditCoursePage";
+import CourseContentManagementPageMB from "../features/instructor/pages/CourseContentManagementPage";
+import CourseStudentsPageMB from "../features/instructor/pages/CourseStudentsPage";
+import AssignmentManagementPageMB from "../features/instructor/pages/AssignmentManagementPage";
+import AssignmentSubmissionsPageMB from "../features/instructor/pages/AssignmentSubmissionsPage";
+import GradingPageMB from "../features/instructor/pages/GradingPage";
+import StudentProgressPageMB from "../features/instructor/pages/StudentProgressPage";
+
 function protectedPageMB(element: ReactNode) {
   return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
@@ -51,7 +64,9 @@ export const routerMB = createBrowserRouter([
     children: [
       {
         path: "/",
-        element: <FeaturePlaceholderPageMB title="Welcome to Hii Learn" />,
+        element: (
+          <FeaturePlaceholderPageMB title="Welcome to Hii Learn" />
+        ),
       },
       {
         path: "/courses",
@@ -89,6 +104,7 @@ export const routerMB = createBrowserRouter([
       },
     ],
   },
+
   {
     path: "/profile",
     element: protectedPageMB(<ProfilePageMB />),
@@ -113,6 +129,7 @@ export const routerMB = createBrowserRouter([
     path: "/my-courses",
     element: protectedPageMB(<MyCoursesPageMB />),
   },
+
   {
     path: "/admin",
     element: protectedPageMB(
@@ -178,39 +195,86 @@ export const routerMB = createBrowserRouter([
       },
     ],
   },
+
   {
     path: "/instructor",
-    element: protectedPageMB(<InstructorLayoutMB />),
+    element: protectedPageMB(
+      <PermissionGuardMB
+        anyPermissions={[
+          "course.read",
+          "course.create",
+          "assignment.read",
+          "submission.read",
+        ]}
+      >
+        <InstructorLayoutMB />
+      </PermissionGuardMB>,
+    ),
     children: [
       {
         index: true,
-        element: <FeaturePlaceholderPageMB title="Instructor Dashboard" />,
+        element: <InstructorDashboardPageMB />,
       },
       {
         path: "courses",
-        element: <FeaturePlaceholderPageMB title="Instructor Courses" />,
+        element: <InstructorCoursesPageMB />,
       },
       {
         path: "courses/create",
-        element: <FeaturePlaceholderPageMB title="Create Course" />,
+        element: <CreateCoursePageMB />,
+      },
+      {
+        path: "courses/:courseId/edit",
+        element: <EditCoursePageMB />,
+      },
+      {
+        path: "courses/:courseId/content",
+        element: <CourseContentManagementPageMB />,
+      },
+      {
+        path: "courses/:courseId/students",
+        element: <CourseStudentsPageMB />,
+      },
+      {
+        path: "courses/:courseId/assignments",
+        element: <AssignmentManagementPageMB />,
+      },
+      {
+        path: "courses/:courseId/progress",
+        element: <StudentProgressPageMB />,
+      },
+      {
+        path: "assignments/:assignmentId/submissions",
+        element: <AssignmentSubmissionsPageMB />,
+      },
+      {
+        path: "submissions/:submissionId/grade",
+        element: <GradingPageMB />,
       },
       {
         path: "assignments",
-        element: <FeaturePlaceholderPageMB title="Assignments" />,
+        element: (
+          <Navigate to="/instructor/courses" replace />
+        ),
       },
       {
         path: "submissions",
-        element: <FeaturePlaceholderPageMB title="Submissions" />,
+        element: (
+          <Navigate to="/instructor/courses" replace />
+        ),
       },
     ],
   },
+
   {
     path: "/student",
     element: protectedPageMB(<StudentLayoutMB />),
     children: [
       {
         index: true,
-        element: <FeaturePlaceholderPageMB title="Student Dashboard" />,
+        element: (
+          <FeaturePlaceholderPageMB title="Student Dashboard" />
+        ),
       },
       {
         path: "courses",
@@ -218,18 +282,25 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "assignments",
-        element: <FeaturePlaceholderPageMB title="My Assignments" />,
+        element: (
+          <FeaturePlaceholderPageMB title="My Assignments" />
+        ),
       },
       {
         path: "grades",
-        element: <FeaturePlaceholderPageMB title="My Grades" />,
+        element: (
+          <FeaturePlaceholderPageMB title="My Grades" />
+        ),
       },
       {
         path: "certificates",
-        element: <FeaturePlaceholderPageMB title="My Certificates" />,
+        element: (
+          <FeaturePlaceholderPageMB title="My Certificates" />
+        ),
       },
     ],
   },
+
   {
     path: "*",
     element: <NotFoundPageMB />,
