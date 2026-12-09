@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 type AvatarPropsMB = {
   name: string;
   imageUrl?: string | null;
@@ -9,6 +11,13 @@ export default function AvatarMB({
   imageUrl,
   size = "medium",
 }: AvatarPropsMB) {
+  const [hasImageError, setHasImageError] =
+    useState(false);
+
+  useEffect(() => {
+    setHasImageError(false);
+  }, [imageUrl]);
+
   const initials = name
     .trim()
     .split(/\s+/)
@@ -16,20 +25,29 @@ export default function AvatarMB({
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
-  if (imageUrl) {
+  const avatarClassName = [
+    "user-avatar",
+    `avatar-${size}`,
+  ].join(" ");
+
+  if (imageUrl && !hasImageError) {
     return (
       <img
-        className={`user-avatar avatar-${size}`}
+        className={avatarClassName}
         src={imageUrl}
-        alt={`${name} profile`}
+        alt={`${name || "User"} profile`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setHasImageError(true)}
       />
     );
   }
 
   return (
     <span
-      className={`user-avatar avatar-fallback avatar-${size}`}
-      aria-label={name}
+      className={`${avatarClassName} avatar-fallback`}
+      role="img"
+      aria-label={`${name || "User"} avatar`}
     >
       {initials || "U"}
     </span>
