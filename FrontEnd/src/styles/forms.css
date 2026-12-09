@@ -1,0 +1,190 @@
+/* =========================================
+   Hii Learn - Form Controls
+========================================= */
+
+/* Checkbox */
+
+.checkbox-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.checkbox-field > label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: fit-content;
+  cursor: pointer;
+}
+
+.checkbox-field input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  margin-block-start: 2px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.checkbox-label {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+
+/* Radio group */
+
+.radio-group-field {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio-group-field legend {
+  margin-block-end: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.radio-options {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.radio-vertical {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.radio-horizontal {
+  align-items: center;
+  flex-wrap: wrap;
+  flex-direction: row;
+}
+
+.radio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.radio-option input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+
+/* Switch */
+
+.switch-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.switch-field-content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.switch-field-content > label {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.switch-control {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 25px;
+  cursor: pointer;
+}
+
+.switch-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.switch-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.switch-slider::before {
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 17px;
+  height: 17px;
+  content: "";
+  background: var(--color-text-secondary);
+  border-radius: 50%;
+  transition:
+    transform var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.switch-control input:checked + .switch-slider {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.switch-control input:checked + .switch-slider::before {
+  background: #ffffff;
+  transform: translateX(19px);
+}
+
+[dir="rtl"] .switch-control input:checked + .switch-slider::before {
+  transform: translateX(-19px);
+}
+
+.switch-control input:focus-visible + .switch-slider {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
+.switch-control input:disabled + .switch-slider {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+
+/* Responsive */
+
+@media (max-width: 480px) {
+  .switch-field {
+    align-items: flex-start;
+  }
+
+  .radio-horizontal {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

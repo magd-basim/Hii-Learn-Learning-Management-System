@@ -6,6 +6,7 @@ import AppMB from "./app/App";
 import "./styles/global.css";
 import "./styles/foundation.css";
 import "./styles/components.css";
+import "./styles/forms.css";
 
 const rootElement = document.getElementById("root");
 
