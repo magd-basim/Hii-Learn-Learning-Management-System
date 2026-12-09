@@ -1,3 +1,5 @@
+import IconMB from "../common/Icon";
+
 type SuccessMessagePropsMB = {
   message?: string;
 };
@@ -5,11 +7,22 @@ type SuccessMessagePropsMB = {
 export default function SuccessMessageMB({
   message,
 }: SuccessMessagePropsMB) {
-  if (!message) return null;
+  if (!message) {
+    return null;
+  }
 
   return (
-    <p className="form-success" role="status">
-      {message}
-    </p>
+    <div
+      className="success-message"
+      role="status"
+      aria-live="polite"
+    >
+      <IconMB
+        name="check-circle"
+        size={20}
+      />
+
+      <p>{message}</p>
+    </div>
   );
 }
