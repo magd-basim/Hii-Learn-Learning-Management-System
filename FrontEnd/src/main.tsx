@@ -2,8 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import AppMB from "./app/App";
+
 import "./styles/global.css";
 import "./styles/foundation.css";
+import "./styles/components.css";
 
 const rootElement = document.getElementById("root");
 
