@@ -1,25 +1,49 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  ReactNode,
+} from "react";
 
-type ButtonPropsMB = ButtonHTMLAttributes<HTMLButtonElement> & {
-  children: ReactNode;
-  variant?: "primary" | "secondary" | "danger";
-  isLoading?: boolean;
-};
+type ButtonVariantMB =
+  | "primary"
+  | "secondary"
+  | "outline"
+  | "ghost"
+  | "danger"
+  | "link";
+
+type ButtonPropsMB =
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    children: ReactNode;
+    variant?: ButtonVariantMB;
+    isLoading?: boolean;
+    loadingText?: string;
+  };
 
 export default function ButtonMB({
   children,
   variant = "primary",
   isLoading = false,
+  loadingText = "Please wait...",
   disabled,
+  className = "",
   ...props
 }: ButtonPropsMB) {
+  const buttonClassName = [
+    "ui-button",
+    `ui-button-${variant}`,
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <button
       {...props}
-      className={`ui-button ui-button-${variant} ${props.className ?? ""}`}
-      disabled={disabled || isLoading}
+      className={buttonClassName}
+      disabled={Boolean(disabled || isLoading)}
+      aria-busy={isLoading || undefined}
     >
-      {isLoading ? "Please wait..." : children}
+      {isLoading ? loadingText : children}
     </button>
   );
 }
