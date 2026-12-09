@@ -1,9 +1,8 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { CourseMB } from "../../courses/types/courseTypes";
-
 import type {
   AssignmentMB,
   SubmissionMB,
@@ -15,17 +14,14 @@ import {
   getAssignmentSubmissionsMB,
 } from "../api/instructorApi";
 
-import {
-  getCurrentUserPermissionsMB,
-} from "../../auth/api/authApi";
-
-import {
-  useAuthMB,
-} from "../../auth/context/AuthContext";
+import { getCurrentUserPermissionsMB } from "../../auth/api/authApi";
+import { useAuthMB } from "../../auth/context/AuthContext";
 
 import apiClientMB, {
   handleApiErrorMB,
 } from "../../../lib/axios";
+
+import "../instructor.css";
 
 type StudentListResponseMB = {
   items: unknown[];
@@ -46,8 +42,7 @@ type InstructorCourseSummaryMB = {
 export default function InstructorDashboardPageMB() {
   const { hasPermissionMB } = useAuthMB();
 
-  const canCreateCourseMB =
-    hasPermissionMB("course.create");
+  const canCreateCourseMB = hasPermissionMB("course.create");
 
   const [courseSummaries, setCourseSummaries] = useState<
     InstructorCourseSummaryMB[]
@@ -64,83 +59,73 @@ export default function InstructorDashboardPageMB() {
       setError("");
 
       try {
-        const courseResponse =
-          await getInstructorCoursesMB();
+        const courseResponse = await getInstructorCoursesMB();
 
-        const summaries = await Promise.all(
+        const summariesMB = await Promise.all(
           courseResponse.items.map(async (course) => {
-            const permissions =
-              await getCurrentUserPermissionsMB(
-                "course",
-                course.id,
-              );
+            const permissionItemsMB =
+              await getCurrentUserPermissionsMB("course", course.id);
 
-            const permissionCodes = permissions.map(
-              (item) => item.code,
+            const permissionCodesMB = permissionItemsMB.map(
+              (permission) => permission.code,
             );
 
-            const canReadAssignments =
-              permissionCodes.includes("assignment.read");
+            const canReadAssignmentsMB =
+              permissionCodesMB.includes("assignment.read");
 
-            const canReadStudents =
-              permissionCodes.includes("enrollment.read");
+            const canReadStudentsMB =
+              permissionCodesMB.includes("enrollment.read");
 
-            const canReadSubmissions =
-              permissionCodes.includes("submission.read");
+            const canReadSubmissionsMB =
+              permissionCodesMB.includes("submission.read");
 
-            const [
-              assignmentResponse,
-              studentResponse,
-            ] = await Promise.all([
-              canReadAssignments
-                ? getCourseAssignmentsMB(course.id, 1, 100)
-                : Promise.resolve({
-                    items: [] as AssignmentMB[],
-                  }),
+            const [assignmentResponseMB, studentResponseMB] =
+              await Promise.all([
+                canReadAssignmentsMB
+                  ? getCourseAssignmentsMB(course.id, 1, 100)
+                  : Promise.resolve({
+                      items: [] as AssignmentMB[],
+                    }),
 
-              canReadStudents
-                ? apiClientMB.get<StudentListResponseMB>(
-                    `/courses/${course.id}/students`,
-                    {
-                      params: {
-                        page: 1,
-                        page_size: 1,
+                canReadStudentsMB
+                  ? apiClientMB.get<StudentListResponseMB>(
+                      `/courses/${course.id}/students`,
+                      {
+                        params: {
+                          page: 1,
+                          page_size: 1,
+                        },
                       },
-                    },
-                  )
-                : Promise.resolve(null),
-            ]);
+                    )
+                  : Promise.resolve(null),
+              ]);
 
-            const submissionResponses =
-              canReadSubmissions
-                ? await Promise.all(
-                    assignmentResponse.items.map((assignment) =>
-                      getAssignmentSubmissionsMB(
-                        assignment.id,
-                        1,
-                        100,
-                      ),
+            const submissionResponsesMB = canReadSubmissionsMB
+              ? await Promise.all(
+                  assignmentResponseMB.items.map((assignment) =>
+                    getAssignmentSubmissionsMB(
+                      assignment.id,
+                      1,
+                      100,
                     ),
-                  )
-                : [];
-
-            const submissions = submissionResponses.flatMap(
-              (response) => response.items,
-            );
+                  ),
+                )
+              : [];
 
             return {
               course,
-              studentTotal:
-                studentResponse?.data.total ?? 0,
-              assignments: assignmentResponse.items,
-              submissions,
-              permissions: permissionCodes,
+              studentTotal: studentResponseMB?.data.total ?? 0,
+              assignments: assignmentResponseMB.items,
+              submissions: submissionResponsesMB.flatMap(
+                (response) => response.items,
+              ),
+              permissions: permissionCodesMB,
             };
           }),
         );
 
         if (isMountedMB) {
-          setCourseSummaries(summaries);
+          setCourseSummaries(summariesMB);
         }
       } catch (requestError) {
         if (isMountedMB) {
@@ -160,45 +145,47 @@ export default function InstructorDashboardPageMB() {
     };
   }, []);
 
-  if (isLoading) {
-    return <p>Loading instructor dashboard...</p>;
-  }
+  const dashboardStatisticsMB = useMemo(() => {
+    const allAssignmentsMB = courseSummaries.flatMap(
+      (summary) => summary.assignments,
+    );
 
-  const allAssignments = courseSummaries.flatMap(
-    (summary) => summary.assignments,
-  );
+    const allSubmissionsMB = courseSummaries.flatMap(
+      (summary) => summary.submissions,
+    );
 
-  const allSubmissions = courseSummaries.flatMap(
-    (summary) => summary.submissions,
-  );
+    const pendingSubmissionsMB = allSubmissionsMB.filter(
+      (submission) =>
+        submission.status === "submitted" ||
+        submission.status === "under_review",
+    );
 
-  const totalCourseEnrollments = courseSummaries.reduce(
-    (total, summary) => total + summary.studentTotal,
-    0,
-  );
+    const recentlyGradedSubmissionsMB = allSubmissionsMB
+      .filter((submission) => submission.status === "graded")
+      .sort(
+        (first, second) =>
+          new Date(second.updated_at).getTime() -
+          new Date(first.updated_at).getTime(),
+      )
+      .slice(0, 5);
 
-  const activeAssignments = allAssignments.filter(
-    (assignment) => assignment.status === "published",
-  ).length;
-
-  const pendingSubmissions = allSubmissions.filter(
-    (submission) =>
-      submission.status === "submitted" ||
-      submission.status === "under_review",
-  );
-
-  const recentlyGradedSubmissions = allSubmissions
-    .filter((submission) => submission.status === "graded")
-    .sort(
-      (first, second) =>
-        new Date(second.updated_at).getTime() -
-        new Date(first.updated_at).getTime(),
-    )
-    .slice(0, 5);
+    return {
+      totalCourses: courseSummaries.length,
+      totalEnrollments: courseSummaries.reduce(
+        (total, summary) => total + summary.studentTotal,
+        0,
+      ),
+      activeAssignments: allAssignmentsMB.filter(
+        (assignment) => assignment.status === "published",
+      ).length,
+      pendingSubmissions: pendingSubmissionsMB,
+      recentlyGradedSubmissions: recentlyGradedSubmissionsMB,
+    };
+  }, [courseSummaries]);
 
   function canReviewSubmissionMB(
     submission: SubmissionMB,
-  ) {
+  ): boolean {
     return courseSummaries.some(
       (summary) =>
         summary.permissions.includes("submission.grade") &&
@@ -209,186 +196,377 @@ export default function InstructorDashboardPageMB() {
     );
   }
 
+  if (isLoading) {
+    return (
+      <section className="instructor-page">
+        <div className="instructor-page-heading">
+          <div>
+            <span className="instructor-eyebrow">
+              INSTRUCTOR WORKSPACE
+            </span>
+            <h1>Dashboard</h1>
+            <p>Loading your teaching workspace...</p>
+          </div>
+        </div>
+
+        <div
+          className="instructor-stats-grid"
+          aria-label="Loading dashboard statistics"
+          aria-busy="true"
+        >
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              className="instructor-stat-card instructor-skeleton-card"
+              key={index}
+            >
+              <span />
+              <span />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="page-section">
-      <header className="page-header">
+    <section className="instructor-page">
+      <header className="instructor-page-heading">
         <div>
-          <h1>Instructor Dashboard</h1>
+          <span className="instructor-eyebrow">
+            INSTRUCTOR WORKSPACE
+          </span>
+          <h1>Dashboard</h1>
           <p>
-            Overview of your courses and learning activities.
+            Monitor your courses, student activity, and assignment
+            submissions.
           </p>
         </div>
 
         {canCreateCourseMB && (
-          <Link to="/instructor/courses/create">
+          <Link
+            className="instructor-primary-action"
+            to="/instructor/courses/create"
+          >
+            <span aria-hidden="true">＋</span>
             Create course
           </Link>
         )}
       </header>
 
       {error && (
-        <p className="form-error">{error}</p>
+        <div className="instructor-alert" role="alert">
+          <div>
+            <strong>Dashboard data could not be loaded.</strong>
+            <p>{error}</p>
+          </div>
+        </div>
       )}
 
-      <div className="dashboard-stats">
-        <article className="data-card">
-          <h2>Assigned courses</h2>
-          <p>{courseSummaries.length}</p>
+      <div className="instructor-section-heading">
+        <div>
+          <h2>Teaching overview</h2>
+          <p>A summary of your current teaching activity.</p>
+        </div>
+      </div>
+
+      <div className="instructor-stats-grid">
+        <article className="instructor-stat-card">
+          <div className="instructor-stat-icon" aria-hidden="true">
+            C
+          </div>
+          <div>
+            <p>Assigned courses</p>
+            <strong>{dashboardStatisticsMB.totalCourses}</strong>
+          </div>
+          <span className="instructor-stat-caption">
+            Available to your account
+          </span>
         </article>
 
-        <article className="data-card">
-          <h2>Total course enrollments</h2>
-          <p>{totalCourseEnrollments}</p>
+        <article className="instructor-stat-card">
+          <div className="instructor-stat-icon" aria-hidden="true">
+            S
+          </div>
+          <div>
+            <p>Course enrollments</p>
+            <strong>{dashboardStatisticsMB.totalEnrollments}</strong>
+          </div>
+          <span className="instructor-stat-caption">
+            Across accessible courses
+          </span>
         </article>
 
-        <article className="data-card">
-          <h2>Active assignments</h2>
-          <p>{activeAssignments}</p>
+        <article className="instructor-stat-card">
+          <div className="instructor-stat-icon" aria-hidden="true">
+            A
+          </div>
+          <div>
+            <p>Active assignments</p>
+            <strong>{dashboardStatisticsMB.activeAssignments}</strong>
+          </div>
+          <span className="instructor-stat-caption">
+            Published assignments
+          </span>
         </article>
 
-        <article className="data-card">
-          <h2>Pending submissions</h2>
-          <p>{pendingSubmissions.length}</p>
+        <article className="instructor-stat-card instructor-stat-card-accent">
+          <div className="instructor-stat-icon" aria-hidden="true">
+            R
+          </div>
+          <div>
+            <p>Pending submissions</p>
+            <strong>
+              {dashboardStatisticsMB.pendingSubmissions.length}
+            </strong>
+          </div>
+          <span className="instructor-stat-caption">
+            Waiting for review
+          </span>
         </article>
       </div>
 
-      <h2>My courses</h2>
+      <section className="instructor-content-section">
+        <div className="instructor-section-heading">
+          <div>
+            <h2>My courses</h2>
+            <p>Manage the courses assigned to you.</p>
+          </div>
 
-      {courseSummaries.length === 0 ? (
-        <p>No assigned courses were returned.</p>
-      ) : (
-        <div className="course-grid">
-          {courseSummaries.map((summary) => {
-            const permissions = summary.permissions;
+          <Link
+            className="instructor-text-link"
+            to="/instructor/courses"
+          >
+            View all courses
+          </Link>
+        </div>
 
-            return (
-              <article
-                className="course-card"
-                key={summary.course.id}
+        {courseSummaries.length === 0 ? (
+          <div className="instructor-empty-state">
+            <span className="instructor-empty-icon" aria-hidden="true">
+              C
+            </span>
+            <h3>No courses available</h3>
+            <p>
+              There are currently no courses assigned to your
+              account.
+            </p>
+            {canCreateCourseMB && (
+              <Link
+                className="instructor-secondary-action"
+                to="/instructor/courses/create"
               >
-                <h3>{summary.course.title}</h3>
+                Create your first course
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="instructor-course-grid">
+            {courseSummaries.slice(0, 4).map((summary) => {
+              const pendingCountMB = summary.submissions.filter(
+                (submission) =>
+                  submission.status === "submitted" ||
+                  submission.status === "under_review",
+              ).length;
 
-                <p>
-                  Course enrollments: {summary.studentTotal}
-                </p>
+              return (
+                <article
+                  className="instructor-course-card"
+                  key={summary.course.id}
+                >
+                  <div className="instructor-course-card-top">
+                    <span className="instructor-course-label">
+                      COURSE
+                    </span>
+                    <span
+                      className={`instructor-status instructor-status-${summary.course.status}`}
+                    >
+                      {summary.course.status}
+                    </span>
+                  </div>
 
-                <p>
-                  Assignments: {summary.assignments.length}
-                </p>
+                  <h3>{summary.course.title}</h3>
 
-                <p>
-                  Pending submissions:{" "}
-                  {
-                    summary.submissions.filter(
-                      (submission) =>
-                        submission.status === "submitted" ||
-                        submission.status === "under_review",
-                    ).length
-                  }
-                </p>
+                  <p className="instructor-course-description">
+                    {summary.course.short_description ||
+                      summary.course.description}
+                  </p>
 
-                <div className="form-actions">
-                  {permissions.includes("course.update") && (
-                    <>
-                      <Link
-                        to={`/instructor/courses/${summary.course.id}/edit`}
-                      >
-                        Edit course
-                      </Link>
+                  <div className="instructor-course-metrics">
+                    {summary.permissions.includes("enrollment.read") && (
+                      <div>
+                        <strong>{summary.studentTotal}</strong>
+                        <span>Students</span>
+                      </div>
+                    )}
 
+                    {summary.permissions.includes("assignment.read") && (
+                      <div>
+                        <strong>{summary.assignments.length}</strong>
+                        <span>Assignments</span>
+                      </div>
+                    )}
+
+                    {summary.permissions.includes("submission.read") && (
+                      <div>
+                        <strong>{pendingCountMB}</strong>
+                        <span>To review</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="instructor-course-actions">
+                    {summary.permissions.includes("course.update") && (
                       <Link
                         to={`/instructor/courses/${summary.course.id}/content`}
                       >
                         Manage content
                       </Link>
-                    </>
-                  )}
+                    )}
 
-                  {permissions.includes("enrollment.read") && (
-                    <Link
-                      to={`/instructor/courses/${summary.course.id}/students`}
-                    >
-                      Students
-                    </Link>
-                  )}
+                    {summary.permissions.includes("assignment.read") && (
+                      <Link
+                        to={`/instructor/courses/${summary.course.id}/assignments`}
+                      >
+                        Assignments
+                      </Link>
+                    )}
 
-                  {permissions.includes("assignment.read") && (
-                    <Link
-                      to={`/instructor/courses/${summary.course.id}/assignments`}
-                    >
-                      Assignments
-                    </Link>
-                  )}
+                    {summary.permissions.includes("enrollment.read") && (
+                      <Link
+                        to={`/instructor/courses/${summary.course.id}/students`}
+                      >
+                        Students
+                      </Link>
+                    )}
 
-                  {permissions.includes("course.read") && (
-                    <Link
-                      to={`/instructor/courses/${summary.course.id}/progress`}
-                    >
-                      Student progress
-                    </Link>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                    {summary.permissions.includes("course.read") && (
+                      <Link
+                        to={`/instructor/courses/${summary.course.id}/progress`}
+                      >
+                        Progress
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="instructor-content-section">
+        <div className="instructor-section-heading">
+          <div>
+            <h2>Submissions to review</h2>
+            <p>
+              Submitted work that may require your attention.
+            </p>
+          </div>
         </div>
-      )}
 
-      <h2>Pending submissions</h2>
-
-      {pendingSubmissions.length === 0 ? (
-        <p>No pending submissions.</p>
-      ) : (
-        <div className="data-list">
-          {pendingSubmissions.slice(0, 10).map((submission) => (
-            <article
-              className="data-card"
-              key={submission.id}
-            >
-              <h3>Submission #{submission.id}</h3>
-
-              <p>Student ID: {submission.student_id}</p>
-              <p>Assignment ID: {submission.assignment_id}</p>
-              <p>Status: {submission.status}</p>
-
-              {canReviewSubmissionMB(submission) && (
-                <Link
-                  to={`/instructor/submissions/${submission.id}/grade`}
+        {dashboardStatisticsMB.pendingSubmissions.length === 0 ? (
+          <div className="instructor-inline-empty">
+            <strong>You're all caught up.</strong>
+            <span>There are no pending submissions to review.</span>
+          </div>
+        ) : (
+          <div className="instructor-record-list">
+            {dashboardStatisticsMB.pendingSubmissions
+              .slice(0, 8)
+              .map((submission) => (
+                <article
+                  className="instructor-record-row"
+                  key={submission.id}
                 >
-                  Review submission
-                </Link>
-              )}
-            </article>
-          ))}
+                  <div className="instructor-record-main">
+                    <span className="instructor-record-icon" aria-hidden="true">
+                      S
+                    </span>
+                    <div>
+                      <h3>Submission #{submission.id}</h3>
+                      <p>
+                        Student #{submission.student_id}
+                        <span aria-hidden="true"> · </span>
+                        Assignment #{submission.assignment_id}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="instructor-record-actions">
+                    <span
+                      className={`instructor-status instructor-status-${submission.status}`}
+                    >
+                      {submission.status.replace("_", " ")}
+                    </span>
+
+                    {canReviewSubmissionMB(submission) && (
+                      <Link
+                        to={`/instructor/submissions/${submission.id}/grade`}
+                      >
+                        Review
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              ))}
+          </div>
+        )}
+      </section>
+
+      <section className="instructor-content-section">
+        <div className="instructor-section-heading">
+          <div>
+            <h2>Recently graded</h2>
+            <p>Your latest graded submissions.</p>
+          </div>
         </div>
-      )}
 
-      <h2>Recently graded submissions</h2>
+        {dashboardStatisticsMB.recentlyGradedSubmissions.length ===
+        0 ? (
+          <div className="instructor-inline-empty">
+            <strong>No graded submissions yet.</strong>
+            <span>
+              Graded submissions will appear here when available.
+            </span>
+          </div>
+        ) : (
+          <div className="instructor-record-list">
+            {dashboardStatisticsMB.recentlyGradedSubmissions.map(
+              (submission) => (
+                <article
+                  className="instructor-record-row"
+                  key={submission.id}
+                >
+                  <div className="instructor-record-main">
+                    <span className="instructor-record-icon" aria-hidden="true">
+                      ✓
+                    </span>
+                    <div>
+                      <h3>Submission #{submission.id}</h3>
+                      <p>
+                        Student #{submission.student_id}
+                        <span aria-hidden="true"> · </span>
+                        Assignment #{submission.assignment_id}
+                      </p>
+                    </div>
+                  </div>
 
-      {recentlyGradedSubmissions.length === 0 ? (
-        <p>No graded submissions yet.</p>
-      ) : (
-        <div className="data-list">
-          {recentlyGradedSubmissions.map((submission) => (
-            <article
-              className="data-card"
-              key={submission.id}
-            >
-              <h3>Submission #{submission.id}</h3>
-
-              <p>Student ID: {submission.student_id}</p>
-              <p>Assignment ID: {submission.assignment_id}</p>
-
-              <p>
-                Updated:{" "}
-                {new Date(
-                  submission.updated_at,
-                ).toLocaleString()}
-              </p>
-            </article>
-          ))}
-        </div>
-      )}
+                  <div className="instructor-record-meta">
+                    <span className="instructor-status instructor-status-graded">
+                      Graded
+                    </span>
+                    <time dateTime={submission.updated_at}>
+                      {new Date(
+                        submission.updated_at,
+                      ).toLocaleDateString()}
+                    </time>
+                  </div>
+                </article>
+              ),
+            )}
+          </div>
+        )}
+      </section>
     </section>
   );
 }
