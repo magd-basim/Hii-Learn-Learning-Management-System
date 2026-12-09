@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -20,6 +21,8 @@ import type {
 
 import { handleApiErrorMB } from "../../../lib/axios";
 
+import "../student-workspace.css";
+
 type DashboardDataMB = {
   learningOverview: StudentLearningOverviewMB[];
   pendingAssignments: AssignmentMB[];
@@ -28,14 +31,18 @@ type DashboardDataMB = {
   unreadNotifications: number;
 };
 
+const initialDashboardDataMB: DashboardDataMB = {
+  learningOverview: [],
+  pendingAssignments: [],
+  grades: [],
+  announcements: [],
+  unreadNotifications: 0,
+};
+
 export default function StudentDashboardPageMB() {
-  const [data, setData] = useState<DashboardDataMB>({
-    learningOverview: [],
-    pendingAssignments: [],
-    grades: [],
-    announcements: [],
-    unreadNotifications: 0,
-  });
+  const [data, setData] = useState<DashboardDataMB>(
+    initialDashboardDataMB,
+  );
 
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -49,25 +56,25 @@ export default function StudentDashboardPageMB() {
 
       try {
         const [
-          enrollmentResponse,
-          learningOverview,
-          notificationCount,
+          enrollmentResponseMB,
+          learningOverviewMB,
+          notificationCountMB,
         ] = await Promise.all([
           getMyEnrollmentsMB(1, 100, "active"),
           getStudentLearningOverviewMB(),
           getUnreadNotificationCountMB(),
         ]);
 
-        const courseIds = enrollmentResponse.items.map(
+        const courseIdsMB = enrollmentResponseMB.items.map(
           (enrollment) => enrollment.course_id,
         );
 
-        const courseResults = await Promise.all(
-          courseIds.map(async (courseId) => {
+        const courseResultsMB = await Promise.all(
+          courseIdsMB.map(async (courseId) => {
             const [
-              assignmentResponse,
-              announcementResponse,
-              gradeResponse,
+              assignmentResponseMB,
+              announcementResponseMB,
+              gradeResponseMB,
             ] = await Promise.all([
               getStudentAssignmentsForCourseMB(courseId),
               getCourseAnnouncementsMB(courseId, 1, 5),
@@ -75,20 +82,18 @@ export default function StudentDashboardPageMB() {
             ]);
 
             return {
-              assignments: assignmentResponse.items,
-              announcements: announcementResponse.items,
-              grades: gradeResponse.grades,
+              assignments: assignmentResponseMB.items,
+              announcements: announcementResponseMB.items,
+              grades: gradeResponseMB.grades,
             };
           }),
         );
 
-        const assignments = courseResults
+        const assignmentsMB = courseResultsMB
           .flatMap((result) => result.assignments)
-          .filter(
-            (assignment) => assignment.status === "published",
-          );
+          .filter((assignment) => assignment.status === "published");
 
-        const announcements = courseResults
+        const announcementsMB = courseResultsMB
           .flatMap((result) => result.announcements)
           .filter((announcement) => announcement.is_published)
           .sort(
@@ -102,7 +107,7 @@ export default function StudentDashboardPageMB() {
           )
           .slice(0, 5);
 
-        const grades = courseResults
+        const gradesMB = courseResultsMB
           .flatMap((result) => result.grades)
           .sort(
             (first, second) =>
@@ -111,47 +116,43 @@ export default function StudentDashboardPageMB() {
           )
           .slice(0, 5);
 
-        const submissionResponses = await Promise.all(
-          assignments.map((assignment) =>
-            getMyAssignmentSubmissionsMB(
-              assignment.id,
-              1,
-              100,
-            ),
+        const submissionResponsesMB = await Promise.all(
+          assignmentsMB.map((assignment) =>
+            getMyAssignmentSubmissionsMB(assignment.id, 1, 100),
           ),
         );
 
-        const pendingAssignments = assignments.filter(
+        const pendingAssignmentsMB = assignmentsMB.filter(
           (_assignment, index) => {
-            const submissions =
-              submissionResponses[index].items;
+            const submissionsMB =
+              submissionResponsesMB[index].items;
 
-            if (submissions.length === 0) {
+            if (submissionsMB.length === 0) {
               return true;
             }
 
-            const latestSubmission = [...submissions].sort(
+            const latestSubmissionMB = [...submissionsMB].sort(
               (first, second) =>
                 second.attempt_number - first.attempt_number,
             )[0];
 
-            return latestSubmission.status === "returned";
+            return latestSubmissionMB.status === "returned";
           },
         );
 
-        const unreadNotifications =
-          notificationCount.unread_count ??
-          notificationCount.count ??
-          notificationCount.total ??
+        const unreadNotificationsMB =
+          notificationCountMB.unread_count ??
+          notificationCountMB.count ??
+          notificationCountMB.total ??
           0;
 
         if (isMountedMB) {
           setData({
-            learningOverview,
-            pendingAssignments,
-            grades,
-            announcements,
-            unreadNotifications,
+            learningOverview: learningOverviewMB,
+            pendingAssignments: pendingAssignmentsMB,
+            grades: gradesMB,
+            announcements: announcementsMB,
+            unreadNotifications: unreadNotificationsMB,
           });
         }
       } catch (requestError) {
@@ -173,174 +174,356 @@ export default function StudentDashboardPageMB() {
   }, []);
 
   if (isLoading) {
-    return <p>Loading student dashboard...</p>;
+    return (
+      <section className="student-page">
+        <header className="student-page-heading">
+          <div>
+            <span className="student-eyebrow">
+              STUDENT SPACE
+            </span>
+            <h1>My learning dashboard</h1>
+            <p>Preparing your learning overview...</p>
+          </div>
+        </header>
+
+        <div
+          className="student-stats-grid"
+          aria-label="Loading student dashboard"
+          aria-busy="true"
+        >
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              className="student-stat-card student-skeleton-card"
+              key={index}
+            >
+              <span />
+              <span />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
   }
 
   return (
-    <section className="page-section">
-      <header className="page-header">
+    <section className="student-page">
+      <header className="student-page-heading">
         <div>
-          <h1>Student Dashboard</h1>
-          <p>Your learning activity and course progress.</p>
+          <span className="student-eyebrow">
+            STUDENT SPACE
+          </span>
+          <h1>My learning dashboard</h1>
+          <p>
+            Keep track of your courses, assignments, and recent
+            learning activity.
+          </p>
         </div>
 
-        <Link to="/student/notifications">
-          Notifications ({data.unreadNotifications})
+        <Link
+          className="student-primary-action"
+          to="/student/courses"
+        >
+          Explore my courses
         </Link>
       </header>
 
       {error && (
-        <p className="form-error">{error}</p>
+        <div className="student-alert" role="alert">
+          <strong>Some dashboard information could not be loaded.</strong>
+          <p>{error}</p>
+        </div>
       )}
 
-      <div className="dashboard-stats">
-        <article className="data-card">
-          <h2>Enrolled courses</h2>
-          <p>{data.learningOverview.length}</p>
+      <section className="student-stats-grid" aria-label="Learning summary">
+        <article className="student-stat-card">
+          <span className="student-stat-symbol" aria-hidden="true">
+            C
+          </span>
+          <div>
+            <p>Enrolled courses</p>
+            <strong>{data.learningOverview.length}</strong>
+          </div>
         </article>
 
-        <article className="data-card">
-          <h2>Pending assignments</h2>
-          <p>{data.pendingAssignments.length}</p>
+        <article className="student-stat-card">
+          <span className="student-stat-symbol" aria-hidden="true">
+            A
+          </span>
+          <div>
+            <p>Pending assignments</p>
+            <strong>{data.pendingAssignments.length}</strong>
+          </div>
         </article>
 
-        <article className="data-card">
-          <h2>Recent grades</h2>
-          <p>{data.grades.length}</p>
+        <article className="student-stat-card">
+          <span className="student-stat-symbol" aria-hidden="true">
+            G
+          </span>
+          <div>
+            <p>Recent grades</p>
+            <strong>{data.grades.length}</strong>
+          </div>
         </article>
 
-        <article className="data-card">
-          <h2>Unread notifications</h2>
-          <p>{data.unreadNotifications}</p>
+        <article className="student-stat-card student-stat-card-accent">
+          <span className="student-stat-symbol" aria-hidden="true">
+            N
+          </span>
+          <div>
+            <p>Unread notifications</p>
+            <strong>{data.unreadNotifications}</strong>
+          </div>
         </article>
-      </div>
+      </section>
 
-      <h2>My learning progress</h2>
+      <section className="student-content-section">
+        <div className="student-section-heading">
+          <div>
+            <h2>Continue learning</h2>
+            <p>Your active courses and their current progress.</p>
+          </div>
 
-      {data.learningOverview.length === 0 ? (
-        <p>No active course enrollments found.</p>
-      ) : (
-        <div className="course-grid">
-          {data.learningOverview.map((course) => (
-            <article
-              className="course-card"
-              key={course.course_id}
+          <Link
+            className="student-text-link"
+            to="/student/courses"
+          >
+            View all courses
+          </Link>
+        </div>
+
+        {data.learningOverview.length === 0 ? (
+          <div className="student-empty-state">
+            <span aria-hidden="true">C</span>
+            <h3>No active courses</h3>
+            <p>
+              You do not have any active course progress to display.
+            </p>
+            <Link
+              className="student-secondary-action"
+              to="/courses"
             >
-              <h3>{course.course_title}</h3>
+              Browse course catalog
+            </Link>
+          </div>
+        ) : (
+          <div className="student-course-grid">
+            {data.learningOverview.slice(0, 4).map((course) => {
+              const progressMB = Math.min(
+                100,
+                Math.max(0, Number(course.progress_percentage) || 0),
+              );
 
-              <p>
-                Progress: {course.progress_percentage}%
-              </p>
+              return (
+                <article
+                  className="student-course-card"
+                  key={course.course_id}
+                >
+                  <div className="student-course-card-top">
+                    <span className="student-course-label">
+                      MY COURSE
+                    </span>
+                    <span className="student-course-progress-value">
+                      {course.progress_percentage}%
+                    </span>
+                  </div>
 
-              <p>
-                Completed lessons: {course.completed_lessons} /{" "}
-                {course.total_lessons}
-              </p>
+                  <h3>{course.course_title}</h3>
 
-              <p>
-                Last accessed:{" "}
-                {course.last_accessed_at
-                  ? new Date(
-                      course.last_accessed_at,
-                    ).toLocaleString()
-                  : "Not accessed yet"}
-              </p>
+                  <div
+                    className="student-progress-track"
+                    role="progressbar"
+                    aria-label={`${course.course_title} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressMB}
+                  >
+                    <span
+                      className="student-progress-fill"
+                      style={{ width: `${progressMB}%` }}
+                    />
+                  </div>
 
-              <Link
-                to={`/student/courses/${course.course_id}/learn`}
+                  <div className="student-course-progress-meta">
+                    <span>
+                      {course.completed_lessons} of{" "}
+                      {course.total_lessons} lessons completed
+                    </span>
+                  </div>
+
+                  <p className="student-course-last-access">
+                    {course.last_accessed_at
+                      ? `Last accessed ${new Date(
+                          course.last_accessed_at,
+                        ).toLocaleDateString()}`
+                      : "Not accessed yet"}
+                  </p>
+
+                  <Link
+                    className="student-card-action"
+                    to={`/student/courses/${course.course_id}/learn`}
+                  >
+                    Continue learning
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="student-content-section">
+        <div className="student-section-heading">
+          <div>
+            <h2>Assignments to complete</h2>
+            <p>
+              Published assignments that have not been submitted or
+              were returned to you.
+            </p>
+          </div>
+
+          <Link
+            className="student-text-link"
+            to="/student/assignments"
+          >
+            All assignments
+          </Link>
+        </div>
+
+        {data.pendingAssignments.length === 0 ? (
+          <div className="student-inline-empty">
+            <strong>No pending assignments.</strong>
+            <span>
+              There are no assignments waiting for your submission.
+            </span>
+          </div>
+        ) : (
+          <div className="student-record-list">
+            {data.pendingAssignments.slice(0, 5).map((assignment) => (
+              <article
+                className="student-record-row"
+                key={assignment.id}
               >
-                Continue learning
-              </Link>
-            </article>
-          ))}
+                <div>
+                  <h3>{assignment.title}</h3>
+                  <p>
+                    {assignment.due_date
+                      ? `Due ${new Date(
+                          assignment.due_date,
+                        ).toLocaleString()}`
+                      : "No deadline specified"}
+                  </p>
+                </div>
+
+                <Link
+                  to={`/student/assignments/${assignment.id}`}
+                >
+                  View assignment
+                </Link>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="student-content-section">
+        <div className="student-section-heading">
+          <div>
+            <h2>Recent grades</h2>
+            <p>Latest grades returned for your submissions.</p>
+          </div>
+
+          <Link
+            className="student-text-link"
+            to="/student/grades"
+          >
+            View grades
+          </Link>
         </div>
-      )}
 
-      <h2>Pending assignments</h2>
-
-      {data.pendingAssignments.length === 0 ? (
-        <p>No pending assignments found.</p>
-      ) : (
-        <div className="data-list">
-          {data.pendingAssignments.map((assignment) => (
-            <article
-              className="data-card"
-              key={assignment.id}
-            >
-              <h3>{assignment.title}</h3>
-
-              <p>
-                Due date:{" "}
-                {assignment.due_date
-                  ? new Date(
-                      assignment.due_date,
-                    ).toLocaleString()
-                  : "No deadline"}
-              </p>
-
-              <Link
-                to={`/student/assignments/${assignment.id}`}
+        {data.grades.length === 0 ? (
+          <div className="student-inline-empty">
+            <strong>No grades available yet.</strong>
+            <span>
+              Your grades will appear here after your submissions
+              have been graded.
+            </span>
+          </div>
+        ) : (
+          <div className="student-record-list">
+            {data.grades.map((grade) => (
+              <article
+                className="student-record-row"
+                key={grade.id}
               >
-                View assignment
-              </Link>
-            </article>
-          ))}
+                <div>
+                  <h3>Submission #{grade.submission_id}</h3>
+                  <p>
+                    Graded{" "}
+                    {new Date(grade.graded_at).toLocaleDateString()}
+                  </p>
+                </div>
+
+                <div className="student-grade-result">
+                  <strong>{grade.score}</strong>
+                  <span>Score</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="student-content-section">
+        <div className="student-section-heading">
+          <div>
+            <h2>Course announcements</h2>
+            <p>Recent published announcements from your courses.</p>
+          </div>
         </div>
-      )}
 
-      <h2>Recent grades</h2>
-
-      {data.grades.length === 0 ? (
-        <p>No grades available yet.</p>
-      ) : (
-        <div className="data-list">
-          {data.grades.map((grade) => (
-            <article
-              className="data-card"
-              key={grade.id}
-            >
-              <h3>Submission #{grade.submission_id}</h3>
-              <p>Score: {grade.score}</p>
-              <p>Feedback: {grade.feedback || "No feedback"}</p>
-              <p>
-                Graded at:{" "}
-                {new Date(grade.graded_at).toLocaleString()}
-              </p>
-            </article>
-          ))}
-        </div>
-      )}
-
-      <h2>Recent announcements</h2>
-
-      {data.announcements.length === 0 ? (
-        <p>No recent announcements.</p>
-      ) : (
-        <div className="data-list">
-          {data.announcements.map((announcement) => (
-            <article
-              className="data-card"
-              key={announcement.id}
-            >
-              <h3>{announcement.title}</h3>
-              <p>{announcement.content}</p>
-              <p>
-                Published:{" "}
-                {announcement.published_at
-                  ? new Date(
-                      announcement.published_at,
-                    ).toLocaleString()
-                  : "Not specified"}
-              </p>
-              <Link
-                to={`/student/courses/${announcement.course_id}/announcements`}
+        {data.announcements.length === 0 ? (
+          <div className="student-inline-empty">
+            <strong>No recent announcements.</strong>
+            <span>
+              New course announcements will appear here.
+            </span>
+          </div>
+        ) : (
+          <div className="student-announcement-list">
+            {data.announcements.map((announcement) => (
+              <article
+                className="student-announcement-card"
+                key={announcement.id}
               >
-                View course announcements
-              </Link>
-            </article>
-          ))}
-        </div>
-      )}
+                <div>
+                  <span className="student-announcement-label">
+                    COURSE ANNOUNCEMENT
+                  </span>
+                  <h3>{announcement.title}</h3>
+                  <p>{announcement.content}</p>
+                  <time
+                    dateTime={
+                      announcement.published_at ??
+                      announcement.created_at
+                    }
+                  >
+                    {new Date(
+                      announcement.published_at ??
+                      announcement.created_at,
+                    ).toLocaleDateString()}
+                  </time>
+                </div>
+
+                <Link
+                  to={`/student/courses/${announcement.course_id}/announcements`}
+                >
+                  View course
+                </Link>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }

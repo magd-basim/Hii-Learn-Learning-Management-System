@@ -1,3 +1,4 @@
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -9,6 +10,8 @@ import "./styles/components.css";
 import "./styles/forms.css";
 import "./styles/courses.css";
 
+import "./features/instructor/instructor-forms.css";
+
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {
@@ -18,5 +21,5 @@ if (!rootElement) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <AppMB />
-  </React.StrictMode>
+  </React.StrictMode>,
 );

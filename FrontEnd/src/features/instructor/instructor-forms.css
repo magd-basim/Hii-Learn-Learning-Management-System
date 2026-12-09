@@ -1,0 +1,393 @@
+
+/* =========================================
+   Hii Learn — Instructor Forms
+   Part 02 — Course Creation and Editing
+========================================= */
+
+.instructor-form {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.instructor-form-section {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.instructor-form-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.instructor-form-section-heading > span {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--color-primary-hover);
+  background: var(--color-primary-subtle);
+  border: 1px solid rgb(118 85 217 / 24%);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+.instructor-form-section-heading > div {
+  min-width: 0;
+}
+
+.instructor-form-section-heading h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.instructor-form-section-heading p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.instructor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.instructor-form-field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.instructor-form-field-full {
+  grid-column: 1 / -1;
+}
+
+.instructor-form-field > label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.instructor-form-field > label > span {
+  color: var(--color-error);
+}
+
+.instructor-form-field > input,
+.instructor-form-field > select,
+.instructor-form-field > textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px var(--space-3);
+  color: var(--color-text-primary);
+  background: var(--color-background-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.instructor-form-field > textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: var(--line-height-relaxed);
+}
+
+.instructor-form-field > input::placeholder,
+.instructor-form-field > textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+.instructor-form-field > input:focus,
+.instructor-form-field > select:focus,
+.instructor-form-field > textarea:focus {
+  border-color: var(--color-border-focus);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(154 124 240 / 16%);
+}
+
+.instructor-form-field > input:disabled {
+  color: var(--color-text-disabled);
+  background: var(--color-surface);
+  cursor: not-allowed;
+}
+
+.instructor-form-field > small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-base);
+}
+
+.instructor-checkbox-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 68px;
+  padding: var(--space-4);
+  background: var(--color-background-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.instructor-checkbox-card:has(input:checked) {
+  background: var(--color-primary-subtle);
+  border-color: rgb(118 85 217 / 48%);
+}
+
+.instructor-checkbox-card input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+.instructor-checkbox-card > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.instructor-checkbox-card strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.instructor-checkbox-card small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.instructor-pricing-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.instructor-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-block-start: var(--space-2);
+}
+
+.instructor-form-footer > button,
+.instructor-form-footer > a {
+  min-width: 130px;
+}
+
+.instructor-form-footer button:disabled,
+.instructor-lifecycle-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.instructor-readonly-summary {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-background-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.instructor-readonly-summary > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.instructor-readonly-summary > div + div {
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.instructor-readonly-summary span,
+.instructor-lifecycle-status span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.instructor-readonly-summary strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.instructor-readonly-summary p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.instructor-course-lifecycle {
+  gap: var(--space-4);
+}
+
+.instructor-lifecycle-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.instructor-lifecycle-status > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.instructor-lifecycle-status strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  text-transform: capitalize;
+}
+
+.instructor-lifecycle-status p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.instructor-lifecycle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.instructor-lifecycle-actions > a,
+.instructor-lifecycle-actions > button {
+  min-height: 42px;
+}
+
+.instructor-danger-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px var(--space-5);
+  color: #ffffff;
+  background: var(--color-error);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  transition:
+    filter var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.instructor-danger-action:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.instructor-success-message {
+  padding: var(--space-4) var(--space-5);
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border: 1px solid rgb(53 183 122 / 28%);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+
+.instructor-form-skeleton {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.instructor-form-skeleton span {
+  display: block;
+  width: 100%;
+  height: 42px;
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-md);
+  animation: instructor-skeleton-pulse 1.3s ease-in-out infinite;
+}
+
+.instructor-form-skeleton span:nth-child(2) {
+  width: 82%;
+}
+
+.instructor-form-skeleton span:nth-child(3) {
+  width: 64%;
+}
+
+@media (max-width: 700px) {
+  .instructor-form-section {
+    padding: var(--space-4);
+  }
+
+  .instructor-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .instructor-form-field-full {
+    grid-column: auto;
+  }
+
+  .instructor-form-footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .instructor-form-footer > button,
+  .instructor-form-footer > a {
+    width: 100%;
+  }
+
+  .instructor-lifecycle-status {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .instructor-lifecycle-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .instructor-lifecycle-actions > a,
+  .instructor-lifecycle-actions > button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .instructor-form-field > input,
+  .instructor-form-field > select,
+  .instructor-form-field > textarea,
+  .instructor-danger-action,
+  .instructor-form-skeleton span {
+    animation: none;
+    transition: none;
+  }
+
+  .instructor-danger-action:hover {
+    transform: none;
+  }
+}
