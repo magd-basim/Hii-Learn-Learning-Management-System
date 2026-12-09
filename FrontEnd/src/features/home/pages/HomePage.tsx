@@ -1,17 +1,18 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { getCoursesMB } from "../../courses/api/courseApi";
+
 import type {
   CourseMB,
   CourseListResponseMB,
 } from "../../courses/types/courseTypes";
 
 import CourseListMB from "../../courses/components/CourseList";
-import LoadingSpinnerMB from "../../../components/feedback/LoadingSpinner";
+
 import ErrorStateMB from "../../../components/feedback/ErrorState";
 import EmptyStateMB from "../../../components/feedback/EmptyState";
+import SkeletonMB from "../../../components/feedback/Skeleton";
 
 import { handleApiErrorMB } from "../../../lib/axios";
 
@@ -79,23 +80,34 @@ export default function HomePageMB() {
           </p>
 
           <div className="home-hero-actions">
-            <Link to="/courses" className="home-primary-link">
+            <Link
+              to="/courses"
+              className="home-primary-link"
+            >
               Explore Courses
             </Link>
 
-            <Link to="/register" className="home-secondary-link">
+            <Link
+              to="/register"
+              className="home-secondary-link"
+            >
               Create Account
             </Link>
           </div>
         </div>
 
         <div className="home-hero-panel">
-          <div className="home-panel-icon">HL</div>
+          <div className="home-panel-icon">
+            HL
+          </div>
+
           <h2>Your learning journey</h2>
+
           <p>
             Learn at your own pace and follow your progress
             from enrollment to course completion.
           </p>
+
           <ul>
             <li>Structured course content</li>
             <li>Assignments and grading</li>
@@ -137,24 +149,87 @@ export default function HomePageMB() {
       <section className="home-featured-courses">
         <div className="home-section-heading">
           <div>
-            <span className="home-eyebrow">START LEARNING</span>
+            <span className="home-eyebrow">
+              START LEARNING
+            </span>
+
             <h2>Explore available courses</h2>
+
             <p>
               Discover published courses available on Hii Learn.
             </p>
           </div>
 
-          <Link to="/courses" className="home-view-all">
+          <Link
+            to="/courses"
+            className="home-view-all"
+          >
             View all courses
           </Link>
         </div>
 
         {isLoading ? (
-          <LoadingSpinnerMB label="Loading courses..." />
+          <div
+            className="course-grid"
+            role="status"
+            aria-label="Loading courses"
+          >
+            {Array.from(
+              { length: 3 },
+              (_, index) => (
+                <article
+                  className="course-card"
+                  key={index}
+                  aria-hidden="true"
+                >
+                  <SkeletonMB
+                    variant="rectangle"
+                    width="100%"
+                    height={160}
+                  />
+
+                  <div className="course-card-content">
+                    <SkeletonMB
+                      variant="text"
+                      width="72%"
+                      height={20}
+                    />
+
+                    <SkeletonMB
+                      variant="text"
+                      count={3}
+                    />
+
+                    <div className="course-card-meta">
+                      <SkeletonMB
+                        variant="text"
+                        width={65}
+                        height={24}
+                      />
+
+                      <SkeletonMB
+                        variant="text"
+                        width={65}
+                        height={24}
+                      />
+                    </div>
+
+                    <SkeletonMB
+                      variant="rectangle"
+                      width={110}
+                      height={40}
+                    />
+                  </div>
+                </article>
+              )
+            )}
+          </div>
         ) : error ? (
           <ErrorStateMB
             message={error}
-            onRetry={() => setReloadKey((value) => value + 1)}
+            onRetry={() => {
+              setReloadKey((value) => value + 1);
+            }}
           />
         ) : courses.length > 0 ? (
           <CourseListMB courses={courses} />
@@ -169,12 +244,16 @@ export default function HomePageMB() {
       <section className="home-cta">
         <div>
           <h2>Ready to start learning?</h2>
+
           <p>
             Create your account and explore the available courses.
           </p>
         </div>
 
-        <Link to="/register" className="home-primary-link">
+        <Link
+          to="/register"
+          className="home-primary-link"
+        >
           Join Hii Learn
         </Link>
       </section>
