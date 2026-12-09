@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { Link } from "react-router-dom";
 
 import CourseContentSidebarMB from "./CourseContentSidebar";
@@ -41,7 +42,10 @@ export default function CourseLearningLayoutMB({
           percentage={progressPercentage}
         />
 
-        <nav className="page-header-actions">
+        <nav
+          className="page-header-actions"
+          aria-label="Course navigation"
+        >
           <Link
             className="ui-button ui-button-secondary"
             to={`/student/courses/${courseId}/announcements`}
@@ -67,9 +71,9 @@ export default function CourseLearningLayoutMB({
           completedLessonIds={completedLessonIds}
         />
 
-        <main className="course-learning-main">
+        <div className="course-learning-main">
           {children}
-        </main>
+        </div>
       </div>
     </div>
   );

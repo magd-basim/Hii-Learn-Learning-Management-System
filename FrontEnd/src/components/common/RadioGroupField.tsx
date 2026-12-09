@@ -66,9 +66,9 @@ export default function RadioGroupFieldMB({
       <div
         className={`radio-options radio-${direction}`}
       >
-        {options.map((option) => {
+        {options.map((option, index) => {
           const optionId =
-            `${generatedId}-${option.value}`;
+            `${generatedId}-option-${index}`;
 
           return (
             <label

@@ -1,0 +1,166 @@
+/* =========================================
+   Hii Learn - Course Cards
+========================================= */
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, 260px), 1fr)
+  );
+  align-items: stretch;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.course-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.course-card:hover {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-strong);
+  transform: translateY(-2px);
+}
+
+.course-card-thumbnail-link {
+  display: block;
+  overflow: hidden;
+  background: var(--color-background-elevated);
+}
+
+.course-thumbnail {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-background-elevated);
+}
+
+.course-thumbnail-empty {
+  display: grid;
+  place-items: center;
+  color: var(--color-primary-hover);
+  background:
+    radial-gradient(
+      circle at center,
+      rgb(118 85 217 / 18%),
+      transparent 65%
+    ),
+    var(--color-background-elevated);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.course-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+}
+
+.course-card-content h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.course-card-content h2 a:hover {
+  color: var(--color-primary-hover);
+}
+
+.course-card-content > p {
+  display: -webkit-box;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.course-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  margin-block-start: auto;
+  padding-block-start: var(--space-2);
+}
+
+.course-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 4px 9px;
+  color: var(--color-text-secondary);
+  background: var(--color-background-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+}
+
+.course-card-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin-block-start: var(--space-2);
+  padding: 8px var(--space-4);
+  color: var(--color-text-on-primary);
+  background: var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  transition: background var(--transition-fast);
+}
+
+.course-card-link:hover {
+  color: var(--color-text-on-primary);
+  background: var(--color-primary-hover);
+}
+
+.course-card a:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 560px) {
+  .course-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .course-card-content {
+    padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card,
+  .course-card-link {
+    transition: none;
+  }
+
+  .course-card:hover {
+    transform: none;
+  }
+}

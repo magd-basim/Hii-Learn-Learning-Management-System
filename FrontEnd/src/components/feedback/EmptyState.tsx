@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import IconMB, {
   type IconNameMB,
@@ -17,10 +17,12 @@ export default function EmptyStateMB({
   icon = "inbox",
   action,
 }: EmptyStatePropsMB) {
+  const titleId = useId();
+
   return (
     <section
       className="empty-state"
-      aria-labelledby="empty-state-title"
+      aria-labelledby={titleId}
       role="status"
     >
       <div className="empty-state-icon">
@@ -30,7 +32,7 @@ export default function EmptyStateMB({
         />
       </div>
 
-      <h2 id="empty-state-title">
+      <h2 id={titleId}>
         {title}
       </h2>
 
