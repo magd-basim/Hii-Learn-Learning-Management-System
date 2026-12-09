@@ -1,0 +1,94 @@
+/* Hii Learn — Design tokens
+   Part 01 / First half / Foundation
+   Central source of truth for color, typography, spacing and elevation.
+*/
+:root {
+  color-scheme: dark;
+
+  /* Brand */
+  --color-primary: #7655D9;
+  --color-primary-hover: #8769E8;
+  --color-primary-active: #6242BD;
+  --color-primary-soft: #30254B;
+  --color-primary-subtle: #211B32;
+  --color-secondary: #A99BCB;
+
+  /* Backgrounds and surfaces */
+  --color-background: #11101A;
+  --color-background-elevated: #171522;
+  --color-surface: #1D1A2B;
+  --color-surface-elevated: #252137;
+  --color-surface-hover: #2B2640;
+  --color-surface-selected: #30264A;
+
+  /* Text */
+  --color-text-primary: #F3F0FA;
+  --color-text-secondary: #B6AEC8;
+  --color-text-muted: #A39AAF;
+  --color-text-disabled: #817A90;
+  --color-text-on-primary: #FFFFFF;
+
+  /* Borders */
+  --color-border: #332E43;
+  --color-border-subtle: #292538;
+  --color-border-strong: #49415E;
+  --color-border-focus: #9A7CF0;
+
+  /* Semantic states */
+  --color-success: #35B77A;
+  --color-success-bg: #18392D;
+  --color-warning: #E8AD52;
+  --color-warning-bg: #40331F;
+  --color-error: #E16B78;
+  --color-error-bg: #40232C;
+  --color-info: #66A7E8;
+  --color-info-bg: #1D3045;
+
+  /* Typography */
+  --font-family-base: Inter, "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.9375rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.4375rem;
+  --font-size-2xl: 1.875rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.25;
+  --line-height-base: 1.6;
+  --line-height-relaxed: 1.8;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgb(0 0 0 / 18%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 26%);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 34%);
+
+  /* Layout */
+  --content-width: 1440px;
+  --public-content-width: 1100px;
+  --sidebar-width: 260px;
+  --header-height: 72px;
+  --transition-fast: 140ms ease;
+  --transition-base: 200ms ease;
+}
