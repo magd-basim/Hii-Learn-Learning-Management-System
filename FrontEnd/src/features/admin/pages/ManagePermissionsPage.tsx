@@ -20,9 +20,9 @@ import { useAuthMB } from "../../auth/context/AuthContext";
 export default function ManagePermissionsPageMB() {
   const { hasPermissionMB } = useAuthMB();
 
+  const canReadRolesMB = hasPermissionMB("role.read");
   const canAssignPermissionMB =
     hasPermissionMB("permission.assign");
-
   const canRemovePermissionMB =
     hasPermissionMB("permission.remove");
 
@@ -41,15 +41,20 @@ export default function ManagePermissionsPageMB() {
     let isMountedMB = true;
 
     async function loadDataMB() {
+      setIsLoading(true);
+      setError("");
+
       try {
-        const [permissionItems, roleItems] = await Promise.all([
+        const [permissionItemsMB, roleItemsMB] = await Promise.all([
           getPermissionsMB(false),
-          getRolesMB(undefined, true),
+          canReadRolesMB
+            ? getRolesMB(undefined, true)
+            : Promise.resolve([]),
         ]);
 
         if (isMountedMB) {
-          setPermissions(permissionItems);
-          setRoles(roleItems);
+          setPermissions(permissionItemsMB);
+          setRoles(roleItemsMB);
         }
       } catch (requestError) {
         if (isMountedMB) {
@@ -67,11 +72,16 @@ export default function ManagePermissionsPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, []);
+  }, [canReadRolesMB]);
 
   async function handleAssignMB() {
     if (!canAssignPermissionMB) {
       setError("You do not have permission to assign permissions.");
+      return;
+    }
+
+    if (!canReadRolesMB) {
+      setError("You do not have permission to view roles.");
       return;
     }
 
@@ -104,6 +114,11 @@ export default function ManagePermissionsPageMB() {
       return;
     }
 
+    if (!canReadRolesMB) {
+      setError("You do not have permission to view roles.");
+      return;
+    }
+
     if (!roleId || !permissionId) {
       setError("Select a role and a permission.");
       return;
@@ -128,87 +143,134 @@ export default function ManagePermissionsPageMB() {
   }
 
   if (isLoading) {
-    return <p>Loading permissions...</p>;
+    return (
+      <section className="page-section">
+        <h1>Manage Permissions</h1>
+        <p>Loading permissions...</p>
+      </section>
+    );
   }
 
   return (
     <section className="page-section">
       <h1>Manage Permissions</h1>
 
-      {error && <p className="form-error">{error}</p>}
-      {message && <p className="form-success">{message}</p>}
-
-      {(canAssignPermissionMB || canRemovePermissionMB) && (
-        <div className="data-form">
-          <label htmlFor="permission-role">Role</label>
-
-          <select
-            id="permission-role"
-            value={roleId}
-            onChange={(event) => setRoleId(event.target.value)}
-          >
-            <option value="">Select role</option>
-
-            {roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name} ({role.scope_type})
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="permission-item">Permission</label>
-
-          <select
-            id="permission-item"
-            value={permissionId}
-            onChange={(event) =>
-              setPermissionId(event.target.value)
-            }
-          >
-            <option value="">Select permission</option>
-
-            {permissions.map((permission) => (
-              <option key={permission.id} value={permission.id}>
-                {permission.code}
-              </option>
-            ))}
-          </select>
-
-          <div className="form-actions">
-            {canAssignPermissionMB && (
-              <button
-                type="button"
-                onClick={() => void handleAssignMB()}
-                disabled={isSubmitting}
-              >
-                Assign permission
-              </button>
-            )}
-
-            {canRemovePermissionMB && (
-              <button
-                type="button"
-                onClick={() => void handleRemoveMB()}
-                disabled={isSubmitting}
-              >
-                Remove permission
-              </button>
-            )}
-          </div>
-        </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
       )}
 
-      <h2>Available permissions</h2>
+      {message && (
+        <p className="form-success" role="status">
+          {message}
+        </p>
+      )}
 
-      <ul>
-        {permissions.map((permission) => (
-          <li key={permission.id}>
-            <strong>{permission.code}</strong>
-            {" — "}
-            {permission.description ?? "No description"}
-          </li>
-        ))}
-      </ul>
+      {canReadRolesMB &&
+        (canAssignPermissionMB || canRemovePermissionMB) && (
+          <div className="data-form">
+            <h2>Role permission assignment</h2>
+
+            <label htmlFor="permission-role">
+              Role
+            </label>
+
+            <select
+              id="permission-role"
+              value={roleId}
+              onChange={(event) => setRoleId(event.target.value)}
+            >
+              <option value="">Select role</option>
+
+              {roles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name} ({role.scope_type})
+                </option>
+              ))}
+            </select>
+
+            <label htmlFor="permission-item">
+              Permission
+            </label>
+
+            <select
+              id="permission-item"
+              value={permissionId}
+              onChange={(event) =>
+                setPermissionId(event.target.value)
+              }
+            >
+              <option value="">Select permission</option>
+
+              {permissions.map((permission) => (
+                <option key={permission.id} value={permission.id}>
+                  {permission.code}
+                </option>
+              ))}
+            </select>
+
+            <div className="form-actions">
+              {canAssignPermissionMB && (
+                <button
+                  type="button"
+                  onClick={() => void handleAssignMB()}
+                  disabled={isSubmitting}
+                >
+                  Assign permission
+                </button>
+              )}
+
+              {canRemovePermissionMB && (
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveMB()}
+                  disabled={isSubmitting}
+                >
+                  Remove permission
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+      {!canReadRolesMB &&
+        (canAssignPermissionMB || canRemovePermissionMB) && (
+          <div className="empty-state" role="status">
+            <h2>Role list access is required</h2>
+            <p>
+              You can view available permissions, but managing role
+              assignments also requires the role.read permission.
+            </p>
+          </div>
+        )}
+
+      <section>
+        <h2>Available permissions</h2>
+
+        {permissions.length === 0 ? (
+          <div className="empty-state">
+            <p>No permissions were returned.</p>
+          </div>
+        ) : (
+          <div className="data-list">
+            {permissions.map((permission) => (
+              <article
+                className="data-card"
+                key={permission.id}
+              >
+                <strong>{permission.code}</strong>
+                <p>
+                  {permission.description ?? "No description"}
+                </p>
+                <small>
+                  {permission.resource} · {permission.action}
+                </small>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }
