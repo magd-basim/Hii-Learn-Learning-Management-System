@@ -57,13 +57,13 @@ export default function ConfirmDialogMB({
       "[tabindex]:not([tabindex='-1'])",
     ].join(",");
 
-    function getFocusableElementsMB() {
+    const getFocusableElementsMB = () => {
       return Array.from(
         dialogElement.querySelectorAll<HTMLElement>(
           focusableSelector
         )
       );
-    }
+    };
 
     const initialFocusableElement =
       getFocusableElementsMB()[0];
@@ -74,9 +74,9 @@ export default function ConfirmDialogMB({
       dialogElement.focus();
     }
 
-    function handleDialogKeyboardMB(
+    const handleDialogKeyboardMB = (
       event: KeyboardEvent
-    ) {
+    ) => {
       if (event.key === "Escape") {
         event.preventDefault();
 
@@ -131,7 +131,7 @@ export default function ConfirmDialogMB({
         event.preventDefault();
         firstElement.focus();
       }
-    }
+    };
 
     document.addEventListener(
       "keydown",
