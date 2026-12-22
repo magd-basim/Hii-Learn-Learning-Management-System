@@ -18,14 +18,17 @@ import {
   createCourseDiscussionMB,
   createCourseDiscussionReplyMB,
   deleteCourseDiscussionMB,
+  deleteCourseDiscussionReplyMB,
   getCourseDiscussionDetailsMB,
   getCourseDiscussionsMB,
   updateCourseDiscussionMB,
+  updateCourseDiscussionReplyMB,
 } from "../api/instructorApi";
 
 import {
   getCurrentUserPermissionsMB,
 } from "../../auth/api/authApi";
+import { useAuthMB } from "../../auth/context/AuthContext";
 
 import { handleApiErrorMB } from "../../../lib/axios";
 
@@ -37,6 +40,8 @@ type DiscussionDetailsMB = {
 export default function CourseDiscussionsPageMB() {
   const { courseId } = useParams<{ courseId: string }>();
 
+  const { user } = useAuthMB();
+
   const normalizedCourseId = Number(courseId);
 
   const [threads, setThreads] = useState<DiscussionThreadMB[]>([]);
@@ -47,6 +52,12 @@ export default function CourseDiscussionsPageMB() {
 
   const [editingThreadId, setEditingThreadId] =
     useState<number | null>(null);
+
+  const [editingReplyId, setEditingReplyId] =
+    useState<number | null>(null);
+
+  const [editingReplyContent, setEditingReplyContent] =
+    useState("");
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -67,6 +78,132 @@ export default function CourseDiscussionsPageMB() {
   const canCreateReplyMB = permissions.includes(
     "discussion_reply.create",
   );
+
+  const canModerateRepliesMB = permissions.includes(
+    "discussion_reply.update",
+  );
+
+  function canManageReplyMB(reply: DiscussionReplyMB): boolean {
+    if (canModerateRepliesMB) {
+      return true;
+    }
+
+    if (!user || reply.created_by !== user.id) {
+      return false;
+    }
+
+    const createdAtMB = new Date(reply.created_at).getTime();
+
+    if (Number.isNaN(createdAtMB)) {
+      return false;
+    }
+
+    const editDeadlineMB =
+      createdAtMB + 15 * 60 * 1000;
+
+    return Date.now() <= editDeadlineMB;
+  }
+
+  function startReplyEditMB(reply: DiscussionReplyMB) {
+    if (!canManageReplyMB(reply)) {
+      setError("You can no longer edit this reply.");
+      return;
+    }
+
+    setEditingReplyId(reply.id);
+    setEditingReplyContent(reply.content);
+
+    setError("");
+    setMessage("");
+  }
+
+  async function handleSaveReplyMB(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (!selectedThread || editingReplyId === null) {
+      return;
+    }
+
+    const normalizedContentMB = editingReplyContent.trim();
+
+    if (!normalizedContentMB) {
+      setError("Reply content is required.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await updateCourseDiscussionReplyMB(
+        editingReplyId,
+        {
+          content: normalizedContentMB,
+        },
+      );
+
+      const refreshedMB =
+        await getCourseDiscussionDetailsMB(
+          selectedThread.thread.id,
+        );
+
+      setSelectedThread(refreshedMB);
+      setEditingReplyId(null);
+      setEditingReplyContent("");
+
+      setMessage("Reply updated successfully.");
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleDeleteReplyMB(
+    reply: DiscussionReplyMB,
+  ) {
+    if (!canManageReplyMB(reply)) {
+      setError("You can no longer delete this reply.");
+      return;
+    }
+
+    if (!window.confirm("Delete this discussion reply?")) {
+      return;
+    }
+
+    if (!selectedThread) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await deleteCourseDiscussionReplyMB(reply.id);
+
+      const refreshedMB =
+        await getCourseDiscussionDetailsMB(
+          selectedThread.thread.id,
+        );
+
+      setSelectedThread(refreshedMB);
+
+      if (editingReplyId === reply.id) {
+        setEditingReplyId(null);
+        setEditingReplyContent("");
+      }
+
+      setMessage("Reply deleted successfully.");
+    } catch (requestError) {
+      setError(handleApiErrorMB(requestError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   async function loadDiscussionsMB() {
     if (
@@ -520,22 +657,87 @@ export default function CourseDiscussionsPageMB() {
             <p>No replies yet.</p>
           ) : (
             <div className="data-list">
-              {selectedThread.replies.items.map(
-                (reply) => (
-                  <article
-                    className="data-card"
-                    key={reply.id}
-                  >
-                    <p>{reply.content}</p>
+              {selectedThread.replies.items.map((reply) => (
+                <article
+                  className="data-card"
+                  key={reply.id}
+                >
+                  {editingReplyId === reply.id ? (
+                    <form
+                      className="data-form"
+                      onSubmit={handleSaveReplyMB}
+                    >
+                      <label htmlFor={`reply-edit-${reply.id}`}>
+                        Edit reply
+                      </label>
 
-                    <small>
-                      {new Date(
-                        reply.created_at,
-                      ).toLocaleString()}
-                    </small>
-                  </article>
-                ),
-              )}
+                      <textarea
+                        id={`reply-edit-${reply.id}`}
+                        value={editingReplyContent}
+                        onChange={(event) =>
+                          setEditingReplyContent(event.target.value)
+                        }
+                        minLength={1}
+                        maxLength={10000}
+                        rows={4}
+                        required
+                      />
+
+                      <div className="form-actions">
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                        >
+                          Save reply
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            setEditingReplyId(null);
+                            setEditingReplyContent("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <p>{reply.content}</p>
+
+                      <small>
+                        {new Date(
+                          reply.created_at,
+                        ).toLocaleString()}
+                      </small>
+
+                      {canManageReplyMB(reply) && (
+                        <div className="form-actions">
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => startReplyEditMB(reply)}
+                          >
+                            Edit reply
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() =>
+                              void handleDeleteReplyMB(reply)
+                            }
+                          >
+                            Delete reply
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </article>
+              ))}
             </div>
           )}
 

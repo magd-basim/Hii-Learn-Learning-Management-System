@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -159,8 +158,7 @@ export default function EditCoursePageMB() {
       }
     }
 
-    if (!formData.short_description.trim() &&
-        formData.short_description.length > 500) {
+    if (formData.short_description.length > 500) {
       setError("Short description cannot exceed 500 characters.");
       return;
     }
