@@ -4,6 +4,11 @@ import type {
   LessonMB,
 } from "../../courses/types/courseTypes";
 
+import type {
+  SubmissionFileMB,
+} from "../../student/types/studentTypes";
+
+
 export type InstructorCourseMB = CourseMB;
 
 export type CourseCreateRequestMB = {
@@ -77,6 +82,7 @@ export type SubmissionMB = {
   status: "submitted" | "under_review" | "graded" | "returned";
   created_at: string;
   updated_at: string;
+  submission_files: SubmissionFileMB[];
 };
 
 export type GradeMB = {

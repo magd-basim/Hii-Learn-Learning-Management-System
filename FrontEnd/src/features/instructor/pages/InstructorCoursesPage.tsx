@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -259,6 +258,31 @@ export default function InstructorCoursesPageMB() {
                       to={`/instructor/courses/${course.id}/progress`}
                     >
                       Student progress
+                    </Link>
+                  )}
+
+                  {(
+                    permissions.includes("announcement.create") ||
+                    permissions.includes("announcement.update") ||
+                    permissions.includes("announcement.publish")
+                  ) && (
+                    <Link
+                      to={`/instructor/courses/${course.id}/announcements`}
+                    >
+                      Announcements
+                    </Link>
+                  )}
+
+                  {(
+                    permissions.includes("discussion.create") ||
+                    permissions.includes("discussion.update") ||
+                    permissions.includes("discussion.close") ||
+                    permissions.includes("discussion.delete")
+                  ) && (
+                    <Link
+                      to={`/instructor/courses/${course.id}/discussions`}
+                    >
+                      Discussions
                     </Link>
                   )}
                 </div>

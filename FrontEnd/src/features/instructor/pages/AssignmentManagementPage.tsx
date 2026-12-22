@@ -1,4 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
 import { Link, useParams } from "react-router-dom";
 
 import type { AssignmentMB } from "../types/instructorTypes";
@@ -8,6 +13,7 @@ import {
   createAssignmentMB,
   getCourseAssignmentsMB,
   publishAssignmentMB,
+  updateAssignmentMB,
 } from "../api/instructorApi";
 
 import {
@@ -16,22 +22,65 @@ import {
 
 import { handleApiErrorMB } from "../../../lib/axios";
 
+type AssignmentFormMB = {
+  title: string;
+  description: string;
+  instructions: string;
+  max_score: string;
+  due_date: string;
+  allow_late_submission: boolean;
+  allow_resubmission: boolean;
+  max_attempts: string;
+};
+
+const EMPTY_FORM_MB: AssignmentFormMB = {
+  title: "",
+  description: "",
+  instructions: "",
+  max_score: "100",
+  due_date: "",
+  allow_late_submission: false,
+  allow_resubmission: false,
+  max_attempts: "1",
+};
+
+function toLocalDateTimeInputMB(value: string | null): string {
+  if (!value) {
+    return "";
+  }
+
+  const dateMB = new Date(value);
+
+  if (Number.isNaN(dateMB.getTime())) {
+    return "";
+  }
+
+  const timezoneOffsetMB =
+    dateMB.getTimezoneOffset() * 60_000;
+
+  return new Date(
+    dateMB.getTime() - timezoneOffsetMB,
+  )
+    .toISOString()
+    .slice(0, 16);
+}
+
 export default function AssignmentManagementPageMB() {
   const { courseId } = useParams<{ courseId: string }>();
 
-  const [assignments, setAssignments] = useState<AssignmentMB[]>([]);
-  const [coursePermissions, setCoursePermissions] = useState<string[]>([]);
+  const normalizedCourseIdMB = Number(courseId);
 
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    instructions: "",
-    max_score: "100",
-    due_date: "",
-    allow_late_submission: false,
-    allow_resubmission: false,
-    max_attempts: "1",
-  });
+  const [assignments, setAssignments] =
+    useState<AssignmentMB[]>([]);
+
+  const [coursePermissions, setCoursePermissions] =
+    useState<string[]>([]);
+
+  const [editingAssignmentId, setEditingAssignmentId] =
+    useState<number | null>(null);
+
+  const [formData, setFormData] =
+    useState<AssignmentFormMB>(EMPTY_FORM_MB);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -49,19 +98,12 @@ export default function AssignmentManagementPageMB() {
     coursePermissions.includes("submission.read");
 
   async function loadAssignmentsMB() {
-    if (!courseId) {
-      setError("Course ID is missing.");
-      setIsLoading(false);
-      return;
-    }
-
-    const normalizedCourseId = Number(courseId);
-
     if (
-      !Number.isInteger(normalizedCourseId) ||
-      normalizedCourseId <= 0
+      !courseId ||
+      !Number.isInteger(normalizedCourseIdMB) ||
+      normalizedCourseIdMB <= 0
     ) {
-      setError("Invalid course ID.");
+      setError("Invalid course identifier.");
       setIsLoading(false);
       return;
     }
@@ -71,20 +113,27 @@ export default function AssignmentManagementPageMB() {
 
     try {
       const [
-        assignmentResponse,
-        permissionResponse,
+        assignmentResponseMB,
+        permissionResponseMB,
       ] = await Promise.all([
-        getCourseAssignmentsMB(normalizedCourseId),
+        getCourseAssignmentsMB(
+          normalizedCourseIdMB,
+          1,
+          100,
+        ),
+
         getCurrentUserPermissionsMB(
           "course",
-          normalizedCourseId,
+          normalizedCourseIdMB,
         ),
       ]);
 
-      setAssignments(assignmentResponse.items);
+      setAssignments(assignmentResponseMB.items);
 
       setCoursePermissions(
-        permissionResponse.map((item) => item.code),
+        permissionResponseMB.map(
+          (permissionMB) => permissionMB.code,
+        ),
       );
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -98,76 +147,155 @@ export default function AssignmentManagementPageMB() {
   }, [courseId]);
 
   function updateFieldMB(
-    field: keyof typeof formData,
+    field: keyof AssignmentFormMB,
     value: string | boolean,
   ) {
-    setFormData((current) => ({
-      ...current,
+    setFormData((currentMB) => ({
+      ...currentMB,
       [field]: value,
     }));
   }
 
-  async function handleCreateAssignmentMB(
+  function resetFormMB() {
+    setEditingAssignmentId(null);
+    setFormData(EMPTY_FORM_MB);
+  }
+
+  function handleEditAssignmentMB(
+    assignmentMB: AssignmentMB,
+  ) {
+    if (!canUpdateAssignmentMB) {
+      setError("You do not have permission to update assignments.");
+      return;
+    }
+
+    if (assignmentMB.status !== "draft") {
+      setError("Only draft assignments can be edited here.");
+      return;
+    }
+
+    setEditingAssignmentId(assignmentMB.id);
+
+    setFormData({
+      title: assignmentMB.title,
+      description: assignmentMB.description ?? "",
+      instructions: assignmentMB.instructions,
+      max_score: String(assignmentMB.max_score),
+      due_date: toLocalDateTimeInputMB(
+        assignmentMB.due_date,
+      ),
+      allow_late_submission:
+        assignmentMB.allow_late_submission,
+      allow_resubmission:
+        assignmentMB.allow_resubmission,
+      max_attempts: String(assignmentMB.max_attempts),
+    });
+
+    setError("");
+    setMessage("");
+  }
+
+  async function handleSaveAssignmentMB(
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
 
-    if (!canCreateAssignmentMB) {
+    const isEditingMB = editingAssignmentId !== null;
+
+    if (isEditingMB && !canUpdateAssignmentMB) {
+      setError("You do not have permission to update assignments.");
+      return;
+    }
+
+    if (!isEditingMB && !canCreateAssignmentMB) {
       setError("You do not have permission to create assignments.");
       return;
     }
 
-    if (!courseId) return;
+    const normalizedTitleMB = formData.title.trim();
+    const normalizedInstructionsMB =
+      formData.instructions.trim();
 
-    const maxScore = Number(formData.max_score);
-    const maxAttempts = Number(formData.max_attempts);
+    const normalizedMaxScoreMB = Number(formData.max_score);
+    const normalizedMaxAttemptsMB = Number(
+      formData.max_attempts,
+    );
 
-    if (!Number.isFinite(maxScore) || maxScore <= 0) {
+    if (normalizedTitleMB.length < 3) {
+      setError("Assignment title must contain at least 3 characters.");
+      return;
+    }
+
+    if (normalizedInstructionsMB.length < 5) {
+      setError("Assignment instructions are too short.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(normalizedMaxScoreMB) ||
+      normalizedMaxScoreMB <= 0
+    ) {
       setError("Maximum score must be greater than zero.");
       return;
     }
 
     if (
-      !Number.isInteger(maxAttempts) ||
-      maxAttempts < 1
+      !Number.isInteger(normalizedMaxAttemptsMB) ||
+      normalizedMaxAttemptsMB < 1
     ) {
       setError("Maximum attempts must be a positive integer.");
       return;
     }
+
+    const dueDateMB = formData.due_date
+      ? new Date(formData.due_date)
+      : null;
+
+    if (
+      dueDateMB &&
+      Number.isNaN(dueDateMB.getTime())
+    ) {
+      setError("Invalid assignment due date.");
+      return;
+    }
+
+    const requestDataMB = {
+      title: normalizedTitleMB,
+      description: formData.description.trim() || null,
+      instructions: normalizedInstructionsMB,
+      max_score: normalizedMaxScoreMB,
+      due_date: dueDateMB
+        ? dueDateMB.toISOString()
+        : null,
+      allow_late_submission:
+        formData.allow_late_submission,
+      allow_resubmission:
+        formData.allow_resubmission,
+      max_attempts: normalizedMaxAttemptsMB,
+    };
 
     setError("");
     setMessage("");
     setIsSubmitting(true);
 
     try {
-      const dueDate = formData.due_date
-        ? new Date(formData.due_date)
-        : null;
+      if (editingAssignmentId !== null) {
+        await updateAssignmentMB(
+          editingAssignmentId,
+          requestDataMB,
+        );
 
-      if (dueDate && Number.isNaN(dueDate.getTime())) {
-        setError("Invalid assignment due date.");
-        return;
+        setMessage("Assignment updated successfully.");
+      } else {
+        await createAssignmentMB(
+          normalizedCourseIdMB,
+          requestDataMB,
+        );
+
+        setMessage("Assignment created successfully.");
       }
 
-      await createAssignmentMB(Number(courseId), {
-        title: formData.title.trim(),
-        description: formData.description.trim() || null,
-        instructions: formData.instructions.trim(),
-        max_score: maxScore,
-        due_date: dueDate ? dueDate.toISOString() : null,
-        allow_late_submission: formData.allow_late_submission,
-        allow_resubmission: formData.allow_resubmission,
-        max_attempts: maxAttempts,
-      });
-
-      setFormData((current) => ({
-        ...current,
-        title: "",
-        description: "",
-        instructions: "",
-      }));
-
-      setMessage("Assignment created successfully.");
+      resetFormMB();
 
       await loadAssignmentsMB();
     } catch (requestError) {
@@ -178,8 +306,8 @@ export default function AssignmentManagementPageMB() {
   }
 
   async function handleAssignmentActionMB(
-    action: () => Promise<unknown>,
-    successMessage: string,
+    actionMB: () => Promise<unknown>,
+    successMessageMB: string,
   ) {
     if (!canUpdateAssignmentMB) {
       setError("You do not have permission to update assignments.");
@@ -191,9 +319,9 @@ export default function AssignmentManagementPageMB() {
     setIsSubmitting(true);
 
     try {
-      await action();
+      await actionMB();
 
-      setMessage(successMessage);
+      setMessage(successMessageMB);
 
       await loadAssignmentsMB();
     } catch (requestError) {
@@ -204,193 +332,366 @@ export default function AssignmentManagementPageMB() {
   }
 
   if (isLoading) {
-    return <p>Loading assignments...</p>;
+    return (
+      <section className="instructor-page">
+        <p>Loading assignments...</p>
+      </section>
+    );
   }
 
   return (
-    <section className="page-section">
-      <h1>Assignment Management</h1>
+    <section className="instructor-page">
+      <header className="instructor-page-heading">
+        <div>
+          <span className="instructor-eyebrow">
+            COURSE MANAGEMENT
+          </span>
 
-      {error && <p className="form-error">{error}</p>}
-      {message && <p className="form-success">{message}</p>}
+          <h1>Assignment management</h1>
 
-      {canCreateAssignmentMB && (
-        <form
-          className="data-form"
-          onSubmit={handleCreateAssignmentMB}
+          <p>
+            Create assessments, manage due dates, and review submissions.
+          </p>
+        </div>
+
+        {courseId && (
+          <Link
+            className="instructor-secondary-action"
+            to={`/instructor/courses/${courseId}/students`}
+          >
+            View students
+          </Link>
+        )}
+      </header>
+
+      {error && (
+        <div className="instructor-alert" role="alert">
+          <div>
+            <strong>Action could not be completed.</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <div
+          className="instructor-success-message"
+          role="status"
         >
-          <h2>Create assignment</h2>
+          {message}
+        </div>
+      )}
 
-          <label>Title</label>
+      {(canCreateAssignmentMB || canUpdateAssignmentMB) && (
+        <form
+          className="instructor-form"
+          onSubmit={handleSaveAssignmentMB}
+        >
+          <section className="instructor-form-section">
+            <div className="instructor-form-section-heading">
+              <span>01</span>
 
-          <input
-            value={formData.title}
-            onChange={(event) =>
-              updateFieldMB("title", event.target.value)
-            }
-            minLength={3}
-            maxLength={200}
-            required
-          />
+              <div>
+                <h2>
+                  {editingAssignmentId
+                    ? "Edit draft assignment"
+                    : "Create assignment"}
+                </h2>
 
-          <label>Description</label>
+                <p>
+                  Define the assessment instructions and submission rules.
+                </p>
+              </div>
+            </div>
 
-          <textarea
-            value={formData.description}
-            onChange={(event) =>
-              updateFieldMB("description", event.target.value)
-            }
-            maxLength={5000}
-          />
+            <div className="instructor-form-grid">
+              <div className="instructor-form-field instructor-form-field-full">
+                <label htmlFor="assignment-title">
+                  Title
+                </label>
 
-          <label>Instructions</label>
+                <input
+                  id="assignment-title"
+                  value={formData.title}
+                  onChange={(event) =>
+                    updateFieldMB("title", event.target.value)
+                  }
+                  minLength={3}
+                  maxLength={200}
+                  required
+                />
+              </div>
 
-          <textarea
-            value={formData.instructions}
-            onChange={(event) =>
-              updateFieldMB("instructions", event.target.value)
-            }
-            minLength={5}
-            maxLength={20000}
-            required
-          />
+              <div className="instructor-form-field instructor-form-field-full">
+                <label htmlFor="assignment-description">
+                  Description
+                </label>
 
-          <label>Maximum score</label>
+                <textarea
+                  id="assignment-description"
+                  value={formData.description}
+                  onChange={(event) =>
+                    updateFieldMB("description", event.target.value)
+                  }
+                  maxLength={5000}
+                  rows={3}
+                />
+              </div>
 
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={formData.max_score}
-            onChange={(event) =>
-              updateFieldMB("max_score", event.target.value)
-            }
-            required
-          />
+              <div className="instructor-form-field instructor-form-field-full">
+                <label htmlFor="assignment-instructions">
+                  Instructions
+                </label>
 
-          <label>Due date</label>
+                <textarea
+                  id="assignment-instructions"
+                  value={formData.instructions}
+                  onChange={(event) =>
+                    updateFieldMB("instructions", event.target.value)
+                  }
+                  minLength={5}
+                  maxLength={20000}
+                  rows={6}
+                  required
+                />
+              </div>
 
-          <input
-            type="datetime-local"
-            value={formData.due_date}
-            onChange={(event) =>
-              updateFieldMB("due_date", event.target.value)
-            }
-          />
+              <div className="instructor-form-field">
+                <label htmlFor="assignment-max-score">
+                  Maximum score
+                </label>
 
-          <label>
-            <input
-              type="checkbox"
-              checked={formData.allow_late_submission}
-              onChange={(event) =>
-                updateFieldMB(
-                  "allow_late_submission",
-                  event.target.checked,
-                )
-              }
-            />
-            Allow late submission
-          </label>
+                <input
+                  id="assignment-max-score"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={formData.max_score}
+                  onChange={(event) =>
+                    updateFieldMB("max_score", event.target.value)
+                  }
+                  required
+                />
+              </div>
 
-          <label>
-            <input
-              type="checkbox"
-              checked={formData.allow_resubmission}
-              onChange={(event) =>
-                updateFieldMB(
-                  "allow_resubmission",
-                  event.target.checked,
-                )
-              }
-            />
-            Allow resubmission
-          </label>
+              <div className="instructor-form-field">
+                <label htmlFor="assignment-due-date">
+                  Due date
+                </label>
 
-          <label>Maximum attempts</label>
+                <input
+                  id="assignment-due-date"
+                  type="datetime-local"
+                  value={formData.due_date}
+                  onChange={(event) =>
+                    updateFieldMB("due_date", event.target.value)
+                  }
+                />
+              </div>
 
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={formData.max_attempts}
-            onChange={(event) =>
-              updateFieldMB("max_attempts", event.target.value)
-            }
-            required
-          />
+              <div className="instructor-form-field">
+                <label htmlFor="assignment-max-attempts">
+                  Maximum attempts
+                </label>
 
-          <button type="submit" disabled={isSubmitting}>
-            Create assignment
-          </button>
+                <input
+                  id="assignment-max-attempts"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={formData.max_attempts}
+                  onChange={(event) =>
+                    updateFieldMB("max_attempts", event.target.value)
+                  }
+                  required
+                />
+              </div>
+
+              <div className="instructor-form-field">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={formData.allow_late_submission}
+                    onChange={(event) =>
+                      updateFieldMB(
+                        "allow_late_submission",
+                        event.target.checked,
+                      )
+                    }
+                  />
+                  Allow late submission
+                </label>
+
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={formData.allow_resubmission}
+                    onChange={(event) =>
+                      updateFieldMB(
+                        "allow_resubmission",
+                        event.target.checked,
+                      )
+                    }
+                  />
+                  Allow resubmission
+                </label>
+              </div>
+            </div>
+
+            <div className="form-actions">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? "Saving..."
+                  : editingAssignmentId
+                    ? "Save changes"
+                    : "Create assignment"}
+              </button>
+
+              {editingAssignmentId !== null && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={resetFormMB}
+                >
+                  Cancel editing
+                </button>
+              )}
+            </div>
+          </section>
         </form>
       )}
 
-      <h2>Existing assignments</h2>
+      <section className="instructor-content-section">
+        <h2>Existing assignments</h2>
 
-      {assignments.length === 0 ? (
-        <p>No assignments found.</p>
-      ) : (
-        assignments.map((assignment) => (
-          <article className="data-card" key={assignment.id}>
-            <h3>{assignment.title}</h3>
+        {assignments.length === 0 ? (
+          <div className="instructor-empty-state">
+            <h3>No assignments found</h3>
+            <p>Create an assignment to start collecting student work.</p>
+          </div>
+        ) : (
+          <div className="data-list">
+            {assignments.map((assignmentMB) => (
+              <article
+                className="data-card"
+                key={assignmentMB.id}
+              >
+                <div className="instructor-section-heading">
+                  <div>
+                    <h3>{assignmentMB.title}</h3>
+                    <p>
+                      Assignment #{assignmentMB.id}
+                    </p>
+                  </div>
 
-            <p>Status: {assignment.status}</p>
-            <p>Maximum score: {assignment.max_score}</p>
-            <p>Attempts: {assignment.max_attempts}</p>
-
-            <p>
-              Due date:{" "}
-              {assignment.due_date
-                ? new Date(
-                    assignment.due_date,
-                  ).toLocaleString()
-                : "No due date"}
-            </p>
-
-            <div className="form-actions">
-              {canReadSubmissionsMB && (
-                <Link
-                  to={`/instructor/assignments/${assignment.id}/submissions`}
-                >
-                  View submissions
-                </Link>
-              )}
-
-              {canUpdateAssignmentMB &&
-                assignment.status === "draft" && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() =>
-                      void handleAssignmentActionMB(
-                        () => publishAssignmentMB(assignment.id),
-                        "Assignment published.",
-                      )
-                    }
+                  <span
+                    className={`instructor-status instructor-status-${assignmentMB.status}`}
                   >
-                    Publish
-                  </button>
-                )}
+                    {assignmentMB.status}
+                  </span>
+                </div>
 
-              {canUpdateAssignmentMB &&
-                assignment.status === "published" && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() =>
-                      void handleAssignmentActionMB(
-                        () => closeAssignmentMB(assignment.id),
-                        "Assignment closed.",
-                      )
-                    }
-                  >
-                    Close
-                  </button>
-                )}
-            </div>
-          </article>
-        ))
-      )}
+                <p>{assignmentMB.description ?? "No description"}</p>
+
+                <dl className="details-list">
+                  <dt>Maximum score</dt>
+                  <dd>{assignmentMB.max_score}</dd>
+
+                  <dt>Maximum attempts</dt>
+                  <dd>{assignmentMB.max_attempts}</dd>
+
+                  <dt>Late submissions</dt>
+                  <dd>
+                    {assignmentMB.allow_late_submission
+                      ? "Allowed"
+                      : "Not allowed"}
+                  </dd>
+
+                  <dt>Resubmissions</dt>
+                  <dd>
+                    {assignmentMB.allow_resubmission
+                      ? "Allowed"
+                      : "Not allowed"}
+                  </dd>
+
+                  <dt>Due date</dt>
+                  <dd>
+                    {assignmentMB.due_date
+                      ? new Date(
+                          assignmentMB.due_date,
+                        ).toLocaleString()
+                      : "No due date"}
+                  </dd>
+                </dl>
+
+                <div className="form-actions">
+                  {canReadSubmissionsMB && (
+                    <Link
+                      className="instructor-text-link"
+                      to={`/instructor/assignments/${assignmentMB.id}/submissions`}
+                    >
+                      View submissions
+                    </Link>
+                  )}
+
+                  {canUpdateAssignmentMB &&
+                    assignmentMB.status === "draft" && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() =>
+                            handleEditAssignmentMB(assignmentMB)
+                          }
+                        >
+                          Edit draft
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() =>
+                            void handleAssignmentActionMB(
+                              () =>
+                                publishAssignmentMB(
+                                  assignmentMB.id,
+                                ),
+                              "Assignment published.",
+                            )
+                          }
+                        >
+                          Publish
+                        </button>
+                      </>
+                    )}
+
+                  {canUpdateAssignmentMB &&
+                    assignmentMB.status === "published" && (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          void handleAssignmentActionMB(
+                            () =>
+                              closeAssignmentMB(
+                                assignmentMB.id,
+                              ),
+                            "Assignment closed.",
+                          )
+                        }
+                      >
+                        Close assignment
+                      </button>
+                    )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }

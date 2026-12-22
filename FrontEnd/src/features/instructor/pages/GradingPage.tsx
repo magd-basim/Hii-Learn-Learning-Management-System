@@ -3,23 +3,28 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 
 import type {
+  AssignmentMB,
   GradeMB,
   SubmissionMB,
-  AssignmentMB,
 } from "../types/instructorTypes";
 
+
 import {
+   getAssignmentDetailsMB,
   getSubmissionDetailsMB,
+  getSubmissionGradeMB,
   gradeSubmissionMB,
+  updateSubmissionGradeMB,
 } from "../api/instructorApi";
 
 import {
   getCurrentUserPermissionsMB,
 } from "../../auth/api/authApi";
 
-import apiClientMB, {
-  handleApiErrorMB,
-} from "../../../lib/axios";
+import SubmissionReviewPanelMB from "../components/SubmissionReviewPanel";
+import GradeFormMB from "../components/GradeForm";
+
+import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function GradingPageMB() {
   const { submissionId } = useParams<{
@@ -29,16 +34,16 @@ export default function GradingPageMB() {
   const [submission, setSubmission] =
     useState<SubmissionMB | null>(null);
 
-  const [score, setScore] = useState("0");
-  const [feedback, setFeedback] = useState("");
+  const [assignment, setAssignment] =
+    useState<AssignmentMB | null>(null);
 
   const [grade, setGrade] =
     useState<GradeMB | null>(null);
 
-  const [maxScore, setMaxScore] =
-    useState<number | null>(null);
+  const [score, setScore] = useState("0");
+  const [feedback, setFeedback] = useState("");
 
-  const [canGrade, setCanGrade] = useState(false);
+  const [canGradeMB, setCanGradeMB] = useState(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -50,67 +55,77 @@ export default function GradingPageMB() {
     let isMountedMB = true;
 
     async function loadSubmissionMB() {
+      const normalizedSubmissionIdMB = Number(submissionId);
+
       if (
         !submissionId ||
-        !Number.isInteger(Number(submissionId)) ||
-        Number(submissionId) <= 0
+        !Number.isInteger(normalizedSubmissionIdMB) ||
+        normalizedSubmissionIdMB <= 0
       ) {
         setError("Invalid submission identifier.");
         setIsLoading(false);
         return;
       }
 
-      const normalizedSubmissionId = Number(submissionId);
+      setIsLoading(true);
+      setError("");
+      setSubmission(null);
+      setAssignment(null);
+      setGrade(null);
+      setCanGradeMB(false);
 
       try {
-        const submissionResponse =
+        const submissionResponseMB =
           await getSubmissionDetailsMB(
-            normalizedSubmissionId,
+            normalizedSubmissionIdMB,
           );
 
-        const assignmentResponse =
-          await apiClientMB.get<AssignmentMB>(
-            `/assignments/${submissionResponse.assignment_id}`,
+        const assignmentResponseMB =
+          await getAssignmentDetailsMB(
+            submissionResponseMB.assignment_id,
           );
 
-        const assignment = assignmentResponse.data;
-
-        const permissionItems =
+        const permissionItemsMB =
           await getCurrentUserPermissionsMB(
             "course",
-            assignment.course_id,
+            assignmentResponseMB.course_id,
           );
 
-        const hasGradingPermission =
-          permissionItems.some(
-            (item) => item.code === "submission.grade",
+        const hasGradingPermissionMB =
+          permissionItemsMB.some(
+            (permissionMB) =>
+              permissionMB.code === "submission.grade",
           );
 
-        if (!isMountedMB) return;
+        if (!isMountedMB) {
+          return;
+        }
 
-        setSubmission(submissionResponse);
-        setMaxScore(Number(assignment.max_score));
-        setCanGrade(hasGradingPermission);
+        setSubmission(submissionResponseMB);
+        setAssignment(assignmentResponseMB);
+        setCanGradeMB(hasGradingPermissionMB);
 
-        if (!hasGradingPermission) {
+        if (!hasGradingPermissionMB) {
           return;
         }
 
         try {
-          const gradeResponse =
-            await apiClientMB.get<GradeMB>(
-              `/submissions/${normalizedSubmissionId}/grade`,
+          const gradeResponseMB =
+            await getSubmissionGradeMB(
+              normalizedSubmissionIdMB,
             );
 
-          if (isMountedMB) {
-            setGrade(gradeResponse.data);
-            setScore(String(gradeResponse.data.score));
-            setFeedback(gradeResponse.data.feedback ?? "");
+          if (!isMountedMB) {
+            return;
           }
-        } catch (gradeError) {
+
+          setGrade(gradeResponseMB);
+          setScore(String(gradeResponseMB.score));
+          setFeedback(gradeResponseMB.feedback ?? "");
+        } catch (gradeErrorMB) {
           if (
-            axios.isAxiosError(gradeError) &&
-            gradeError.response?.status === 404
+            axios.isAxiosError(gradeErrorMB) &&
+            gradeErrorMB.response?.status === 404
           ) {
             if (isMountedMB) {
               setGrade(null);
@@ -118,7 +133,7 @@ export default function GradingPageMB() {
               setFeedback("");
             }
           } else {
-            throw gradeError;
+            throw gradeErrorMB;
           }
         }
       } catch (requestError) {
@@ -144,27 +159,34 @@ export default function GradingPageMB() {
   ) {
     event.preventDefault();
 
-    if (!submissionId || !submission) return;
-
-    if (!canGrade) {
-      setError("You do not have permission to grade submissions.");
+    if (!submission || !assignment || !submissionId) {
       return;
     }
 
-    const normalizedScore = Number(score);
+    if (!canGradeMB) {
+      setError(
+        "You do not have permission to grade submissions in this course.",
+      );
+      return;
+    }
 
-    if (!Number.isFinite(normalizedScore) || normalizedScore < 0) {
+    const normalizedScoreMB = Number(score);
+    const maximumScoreMB = Number(assignment.max_score);
+
+    if (
+      !Number.isFinite(normalizedScoreMB) ||
+      normalizedScoreMB < 0
+    ) {
       setError("Enter a valid non-negative score.");
       return;
     }
 
     if (
-      maxScore === null ||
-      !Number.isFinite(maxScore) ||
-      normalizedScore > maxScore
+      !Number.isFinite(maximumScoreMB) ||
+      normalizedScoreMB > maximumScoreMB
     ) {
       setError(
-        `The score cannot exceed ${maxScore ?? "the maximum score"}.`,
+        `The score cannot exceed ${assignment.max_score}.`,
       );
       return;
     }
@@ -174,17 +196,27 @@ export default function GradingPageMB() {
     setIsSubmitting(true);
 
     try {
-      const result = await gradeSubmissionMB(
-        Number(submissionId),
-        normalizedScore,
-        feedback,
+      const resultMB = grade
+        ? await updateSubmissionGradeMB(
+            grade.id,
+            normalizedScoreMB,
+            feedback,
+          )
+        : await gradeSubmissionMB(
+            Number(submissionId),
+            normalizedScoreMB,
+            feedback,
+          );
+
+      setGrade(resultMB);
+      setScore(String(resultMB.score));
+      setFeedback(resultMB.feedback ?? "");
+
+      setMessage(
+        grade
+          ? "Grade and feedback updated successfully."
+          : "Submission graded successfully.",
       );
-
-      setGrade(result);
-      setScore(String(result.score));
-      setFeedback(result.feedback ?? "");
-
-      setMessage("Submission grade saved successfully.");
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -193,103 +225,112 @@ export default function GradingPageMB() {
   }
 
   if (isLoading) {
-    return <p>Loading submission...</p>;
+    return (
+      <section className="instructor-page">
+        <p>Loading submission...</p>
+      </section>
+    );
   }
 
-  if (!submission) {
+  if (!submission || !assignment) {
     return (
-      <p className="form-error">
-        {error || "Submission not found."}
-      </p>
+      <section className="instructor-page">
+        <div className="instructor-alert" role="alert">
+          <div>
+            <strong>Submission could not be loaded.</strong>
+            <p>{error || "Submission or assignment not found."}</p>
+          </div>
+        </div>
+      </section>
     );
   }
 
   return (
-    <section className="page-section">
-      <h1>Review Submission</h1>
+    <section className="instructor-page">
+      <header className="instructor-page-heading">
+        <div>
+          <span className="instructor-eyebrow">
+            ASSESSMENT WORKSPACE
+          </span>
+
+          <h1>Review submission</h1>
+
+          <p>
+            {assignment.title} · Submission #{submission.id}
+          </p>
+        </div>
+      </header>
 
       {error && (
-        <p className="form-error">{error}</p>
+        <div className="instructor-alert" role="alert">
+          <div>
+            <strong>Action could not be completed.</strong>
+            <p>{error}</p>
+          </div>
+        </div>
       )}
 
       {message && (
-        <p className="form-success">{message}</p>
+        <div
+          className="instructor-success-message"
+          role="status"
+        >
+          {message}
+        </div>
       )}
 
       <article className="data-card">
-        <p>Submission ID: {submission.id}</p>
-        <p>Student ID: {submission.student_id}</p>
-        <p>Assignment ID: {submission.assignment_id}</p>
-        <p>Attempt: {submission.attempt_number}</p>
-        <p>Status: {submission.status}</p>
-        <p>Late: {submission.is_late ? "Yes" : "No"}</p>
-
-        <h2>Text answer</h2>
+        <h2>{assignment.title}</h2>
 
         <p>
-          {submission.text_answer ||
-            "No text answer submitted."}
+          Maximum score: {assignment.max_score}
         </p>
 
         <p>
-          Maximum score: {maxScore ?? "Unavailable"}
+          Assignment status: {assignment.status}
         </p>
+
+        {assignment.due_date && (
+          <p>
+            Due date:{" "}
+            {new Date(
+              assignment.due_date,
+            ).toLocaleString()}
+          </p>
+        )}
       </article>
 
-      {!canGrade ? (
-        <p className="form-error">
-          You can view this submission but do not have permission
-          to grade it.
-        </p>
+      <SubmissionReviewPanelMB
+        submission={submission}
+      />
+
+      {!canGradeMB ? (
+        <div className="instructor-alert" role="status">
+          <div>
+            <strong>View-only access</strong>
+            <p>
+              You can view this submission, but your current
+              course permissions do not include
+              `submission.grade`.
+            </p>
+          </div>
+        </div>
       ) : (
-        <form
-          className="data-form"
+        <GradeFormMB
+          score={score}
+          feedback={feedback}
+          maxScore={Number(assignment.max_score)}
+          isSubmitting={isSubmitting}
+          hasExistingGrade={Boolean(grade)}
+          onScoreChange={setScore}
+          onFeedbackChange={setFeedback}
           onSubmit={handleGradeMB}
-        >
-          <h2>
-            {grade ? "Update existing grade" : "Grade submission"}
-          </h2>
-
-          <label>Score</label>
-
-          <input
-            type="number"
-            min="0"
-            max={maxScore ?? undefined}
-            step="0.01"
-            value={score}
-            onChange={(event) =>
-              setScore(event.target.value)
-            }
-            required
-          />
-
-          <label>Feedback</label>
-
-          <textarea
-            value={feedback}
-            onChange={(event) =>
-              setFeedback(event.target.value)
-            }
-            maxLength={10000}
-          />
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-          >
-            {isSubmitting
-              ? "Saving grade..."
-              : grade
-                ? "Update grade"
-                : "Save grade"}
-          </button>
-        </form>
+        />
       )}
 
       {grade && (
         <article className="data-card">
-          <h2>Current saved grade</h2>
+          <h2>Saved grade</h2>
 
           <p>Score: {grade.score}</p>
 

@@ -4,6 +4,8 @@ import {
   type FormEvent,
 } from "react";
 
+import "../instructor.css";
+
 import { Link, useParams } from "react-router-dom";
 
 import type {

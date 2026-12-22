@@ -1,6 +1,10 @@
 import apiClientMB from "../../../lib/axios";
 
 import type {
+  LessonMaterialMB,
+  StoredFileUploadResponseMB,
+} from "../../student/types/studentTypes";
+import type {
   CourseMB,
   CourseSectionMB,
   LessonMB,
@@ -601,4 +605,133 @@ export async function deleteCourseDiscussionReplyMB(
   await apiClientMB.delete(
     `/discussion-replies/${replyId}`,
   );
+}
+
+export async function getAssignmentDetailsMB(
+  assignmentId: number,
+) {
+  const response = await apiClientMB.get<AssignmentMB>(
+    `/assignments/${assignmentId}`,
+  );
+
+  return response.data;
+}
+
+export async function getSubmissionGradeMB(
+  submissionId: number,
+) {
+  const response = await apiClientMB.get<GradeMB>(
+    `/submissions/${submissionId}/grade`,
+  );
+
+  return response.data;
+}
+
+export async function uploadLearningFileMB(
+  file: File,
+) {
+  const formDataMB = new FormData();
+
+  formDataMB.append("uploaded_file", file);
+
+  const response =
+    await apiClientMB.post<StoredFileUploadResponseMB>(
+      "/files/upload",
+      formDataMB,
+    );
+
+  return response.data;
+}
+
+export async function getFileInformationMB(
+  fileId: number,
+) {
+  const response =
+    await apiClientMB.get<StoredFileUploadResponseMB>(
+      `/files/${fileId}`,
+    );
+
+  return response.data;
+}
+
+export async function downloadSubmissionFileMB(
+  submissionId: number,
+  fileId: number,
+) {
+  const response = await apiClientMB.get<Blob>(
+    `/submissions/${submissionId}/files/${fileId}/download`,
+    {
+      responseType: "blob",
+    },
+  );
+
+  return response.data;
+}
+
+export async function createLessonMaterialMB(
+  lessonId: number,
+  data: {
+    title: string;
+    file_url: string;
+    file_type: string;
+    file_size: number;
+  },
+) {
+  const response = await apiClientMB.post<LessonMaterialMB>(
+    `/lessons/${lessonId}/materials`,
+    data,
+  );
+
+  return response.data;
+}
+
+export async function getLessonMaterialsMB(
+  lessonId: number,
+) {
+  const response = await apiClientMB.get<LessonMaterialMB[]>(
+    `/lessons/${lessonId}/materials`,
+  );
+
+  return response.data;
+}
+
+export async function deleteLessonMaterialMB(
+  materialId: number,
+) {
+  await apiClientMB.delete(
+    `/lesson-materials/${materialId}`,
+  );
+}
+
+export async function getCourseStudentsMB(
+  courseId: number,
+  page = 1,
+  pageSize = 20,
+  status?: "pending" | "active" | "completed" | "cancelled",
+) {
+  const response = await apiClientMB.get<{
+    items: {
+      enrollment_id: number;
+      student_id: number;
+      username: string;
+      email: string;
+      first_name: string;
+      last_name: string;
+      status: string;
+      enrolled_at: string;
+      activated_at: string | null;
+    }[];
+    total: number;
+    page: number;
+    page_size: number;
+    pages: number;
+  }>(`/courses/${courseId}/students`, {
+    params: {
+      page,
+      page_size: pageSize,
+      ...(status ? { status } : {}),
+    },
+  });
+
+  return response.data;
 }

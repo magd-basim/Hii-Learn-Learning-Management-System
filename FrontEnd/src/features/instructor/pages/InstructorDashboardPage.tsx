@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -169,17 +168,67 @@ export default function InstructorDashboardPageMB() {
       )
       .slice(0, 5);
 
+    const recentActivityMB = [
+      ...courseSummaries.map((summary) => ({
+        key: `course-${summary.course.id}`,
+        title: summary.course.title,
+        description: "Course information updated",
+        date: summary.course.updated_at,
+        courseId: summary.course.id,
+        path: `/instructor/courses/${summary.course.id}/edit`,
+      })),
+
+      ...allAssignmentsMB.map((assignment) => ({
+        key: `assignment-${assignment.id}`,
+        title: assignment.title,
+        description: `Assignment ${assignment.status}`,
+        date: assignment.updated_at,
+        courseId: assignment.course_id,
+        path: `/instructor/courses/${assignment.course_id}/assignments`,
+      })),
+
+      ...allSubmissionsMB.map((submission) => ({
+        key: `submission-${submission.id}`,
+        title: `Submission #${submission.id}`,
+        description: `Submission ${submission.status.replace("_", " ")}`,
+        date: submission.updated_at,
+        courseId:
+          allAssignmentsMB.find(
+            (assignment) =>
+              assignment.id === submission.assignment_id,
+          )?.course_id,
+        path: `/instructor/submissions/${submission.id}/grade`,
+      })),
+    ]
+      .filter(
+        (activity) =>
+          activity.date &&
+          !Number.isNaN(new Date(activity.date).getTime()),
+      )
+      .sort(
+        (first, second) =>
+          new Date(second.date).getTime() -
+          new Date(first.date).getTime(),
+      )
+      .slice(0, 8);
+
     return {
       totalCourses: courseSummaries.length,
+
       totalEnrollments: courseSummaries.reduce(
         (total, summary) => total + summary.studentTotal,
         0,
       ),
+
       activeAssignments: allAssignmentsMB.filter(
         (assignment) => assignment.status === "published",
       ).length,
+
       pendingSubmissions: pendingSubmissionsMB,
+
       recentlyGradedSubmissions: recentlyGradedSubmissionsMB,
+
+      recentActivity: recentActivityMB,
     };
   }, [courseSummaries]);
 
@@ -564,6 +613,53 @@ export default function InstructorDashboardPageMB() {
                 </article>
               ),
             )}
+          </div>
+        )}
+      </section>
+
+      <section className="instructor-content-section">
+        <div className="instructor-section-heading">
+          <div>
+            <h2>Recent course activity</h2>
+            <p>
+              Recent changes recorded in your accessible course data.
+            </p>
+          </div>
+        </div>
+
+        {dashboardStatisticsMB.recentActivity.length === 0 ? (
+          <div className="instructor-inline-empty">
+            <strong>No recent activity available.</strong>
+            <span>
+              Updated course, assignment, and submission records
+              will appear here.
+            </span>
+          </div>
+        ) : (
+          <div className="instructor-record-list">
+            {dashboardStatisticsMB.recentActivity.map((activityMB) => (
+              <article
+                className="instructor-record-row"
+                key={activityMB.key}
+              >
+                <div className="instructor-record-main">
+                  <div>
+                    <h3>{activityMB.title}</h3>
+                    <p>{activityMB.description}</p>
+                  </div>
+                </div>
+
+                <div className="instructor-record-meta">
+                  <time dateTime={activityMB.date}>
+                    {new Date(activityMB.date).toLocaleString()}
+                  </time>
+
+                  <Link to={activityMB.path}>
+                    Open
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>

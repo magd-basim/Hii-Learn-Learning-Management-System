@@ -1,4 +1,3 @@
-
 import type { ReactNode } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
@@ -67,16 +66,16 @@ import StudentNotificationsPageMB from "../features/student/pages/StudentNotific
 import LearningPageMB from "../features/student/pages/LearningPage";
 import LessonPageMB from "../features/student/pages/LessonPage";
 
-import CourseAnnouncementsPageMB from "../features/student/components/CourseAnnouncementsPage";
-import CourseDiscussionsPageMB from "../features/student/components/CourseDiscussionsPage";
+import StudentCourseAnnouncementsPageMB from "../features/student/components/CourseAnnouncementsPage";
+import StudentCourseDiscussionsPageMB from "../features/student/components/CourseDiscussionsPage";
+
+import InstructorCourseAnnouncementsPageMB from "../features/instructor/pages/CourseAnnouncementsPage";
+import InstructorCourseDiscussionsPageMB from "../features/instructor/pages/CourseDiscussionsPage";
+
 import CertificateVerificationPageMB from "../features/student/components/CertificateVerificationPage";
 
 function protectedPageMB(element: ReactNode) {
-  return (
-    <ProtectedRouteMB>
-      {element}
-    </ProtectedRouteMB>
-  );
+  return <ProtectedRouteMB>{element}</ProtectedRouteMB>;
 }
 
 export const routerMB = createBrowserRouter([
@@ -304,6 +303,14 @@ export const routerMB = createBrowserRouter([
         ),
       },
       {
+        path: "courses/:courseId/announcements",
+        element: <InstructorCourseAnnouncementsPageMB />,
+      },
+      {
+        path: "courses/:courseId/discussions",
+        element: <InstructorCourseDiscussionsPageMB />,
+      },
+      {
         path: "assignments/:assignmentId/submissions",
         element: <AssignmentSubmissionsPageMB />,
       },
@@ -313,15 +320,11 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "assignments",
-        element: (
-          <Navigate to="/instructor/courses" replace />
-        ),
+        element: <Navigate to="/instructor/courses" replace />,
       },
       {
         path: "submissions",
-        element: (
-          <Navigate to="/instructor/courses" replace />
-        ),
+        element: <Navigate to="/instructor/courses" replace />,
       },
     ],
   },
@@ -348,11 +351,11 @@ export const routerMB = createBrowserRouter([
       },
       {
         path: "courses/:courseId/announcements",
-        element: <CourseAnnouncementsPageMB />,
+        element: <StudentCourseAnnouncementsPageMB />,
       },
       {
         path: "courses/:courseId/discussions",
-        element: <CourseDiscussionsPageMB />,
+        element: <StudentCourseDiscussionsPageMB />,
       },
       {
         path: "assignments",
