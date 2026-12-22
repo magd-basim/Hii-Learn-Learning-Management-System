@@ -10,7 +10,7 @@ export type CourseMB = {
   price: string | number;
   is_free: boolean;
   status: string;
-  visibility: string;
+  visibility: "public" | "unlisted" | "private";
   created_by: number;
   published_at: string | null;
   created_at: string;

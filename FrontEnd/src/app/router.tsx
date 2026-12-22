@@ -7,7 +7,6 @@ import InstructorLayoutMB from "../components/layout/InstructorLayout";
 import StudentLayoutMB from "../components/layout/StudentLayout";
 
 import HomePageMB from "../features/home/pages/HomePage";
-import StudentProgressPageMB from "../features/student/pages/StudentProgressPage";
 import { ProtectedRouteMB } from "../components/navigation/ProtectedRoute";
 import { PermissionGuardMB } from "../components/navigation/PermissionGuard";
 import { CoursePermissionGuardMB } from "../components/navigation/CoursePermissionGuard";
