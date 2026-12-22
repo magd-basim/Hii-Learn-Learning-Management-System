@@ -1,9 +1,14 @@
-
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
 
 import {
   createRoleMB,
   getRolesMB,
+  isUserSuperAdminMB,
   updateRoleMB,
 } from "../api/roleApi";
 
@@ -16,42 +21,60 @@ import TableMB from "../../../components/common/Table";
 import type { TableColumnMB } from "../../../components/common/Table";
 import StatusBadgeMB from "../../../components/common/StatusBadge";
 
+function isProtectedRoleMB(role: RoleMB): boolean {
+  return role.is_system || role.scope_type === "system";
+}
+
 export default function ManageRolesPageMB() {
-  const { hasPermissionMB } = useAuthMB();
+  const { user, hasPermissionMB } = useAuthMB();
 
   const canCreateRoleMB = hasPermissionMB("role.create");
   const canUpdateRoleMB = hasPermissionMB("role.update");
 
   const [roles, setRoles] = useState<RoleMB[]>([]);
+
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
 
   const [scopeType, setScopeType] = useState<"system" | "course">(
-    "system",
+    "course",
   );
+
+  const [isSuperAdminMB, setIsSuperAdminMB] = useState(false);
+  const [isAccessReadyMB, setIsAccessReadyMB] = useState(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function loadRolesMB() {
+  const loadRolesMB = useCallback(async () => {
     setIsLoading(true);
     setError("");
 
     try {
-      setRoles(await getRolesMB(undefined, false));
+      const [roleItemsMB, superAdminStatusMB] = await Promise.all([
+        getRolesMB(undefined, false),
+        user?.id
+          ? isUserSuperAdminMB(user.id).catch(() => false)
+          : Promise.resolve(false),
+      ]);
+
+      setRoles(roleItemsMB);
+      setIsSuperAdminMB(superAdminStatusMB);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
       setIsLoading(false);
+      setIsAccessReadyMB(true);
     }
-  }
+  }, [user?.id]);
 
   useEffect(() => {
     void loadRolesMB();
-  }, []);
+  }, [loadRolesMB]);
 
   async function handleCreateRoleMB(
     event: FormEvent<HTMLFormElement>,
@@ -63,21 +86,31 @@ export default function ManageRolesPageMB() {
       return;
     }
 
+    const requestedScopeMB = isSuperAdminMB
+      ? scopeType
+      : "course";
+
+    if (requestedScopeMB === "system" && !isSuperAdminMB) {
+      setError("Only Super Admin can create system roles.");
+      return;
+    }
+
     setError("");
     setMessage("");
     setIsSubmitting(true);
 
     try {
       await createRoleMB({
-        name,
-        code,
-        description: description || null,
-        scope_type: scopeType,
+        name: name.trim(),
+        code: code.trim(),
+        description: description.trim() || null,
+        scope_type: requestedScopeMB,
       });
 
       setName("");
       setCode("");
       setDescription("");
+      setScopeType("course");
 
       setMessage("Role created successfully.");
 
@@ -92,6 +125,11 @@ export default function ManageRolesPageMB() {
   async function handleToggleRoleMB(role: RoleMB) {
     if (!canUpdateRoleMB) {
       setError("You do not have permission to update roles.");
+      return;
+    }
+
+    if (isProtectedRoleMB(role) && !isSuperAdminMB) {
+      setError("Only Super Admin can modify system roles.");
       return;
     }
 
@@ -138,7 +176,7 @@ export default function ManageRolesPageMB() {
     {
       key: "system",
       title: "System role",
-      render: (role) => role.is_system ? "Yes" : "No",
+      render: (role) => (role.is_system ? "Yes" : "No"),
     },
     {
       key: "status",
@@ -152,8 +190,16 @@ export default function ManageRolesPageMB() {
     {
       key: "actions",
       title: "Actions",
-      render: (role) => (
-        canUpdateRoleMB ? (
+      render: (role) => {
+        const canManageRoleMB =
+          canUpdateRoleMB &&
+          (!isProtectedRoleMB(role) || isSuperAdminMB);
+
+        if (!canManageRoleMB) {
+          return isProtectedRoleMB(role) ? "Super Admin only" : "-";
+        }
+
+        return (
           <button
             type="button"
             disabled={
@@ -164,10 +210,8 @@ export default function ManageRolesPageMB() {
           >
             {role.is_active ? "Deactivate" : "Activate"}
           </button>
-        ) : (
-          "-"
-        )
-      ),
+        );
+      },
     },
   ];
 
@@ -175,18 +219,28 @@ export default function ManageRolesPageMB() {
     <section className="page-section">
       <h1>Manage Roles</h1>
 
-      {error && <p className="form-error">{error}</p>}
-      {message && <p className="form-success">{message}</p>}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
 
-      {canCreateRoleMB && (
+      {message && (
+        <p className="form-success" role="status">
+          {message}
+        </p>
+      )}
+
+      {canCreateRoleMB && isAccessReadyMB && (
         <form
           className="data-form"
           onSubmit={handleCreateRoleMB}
         >
           <h2>Create role</h2>
 
-          <label>Name</label>
+          <label htmlFor="role-name">Name</label>
           <input
+            id="role-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             minLength={2}
@@ -194,8 +248,9 @@ export default function ManageRolesPageMB() {
             required
           />
 
-          <label>Code</label>
+          <label htmlFor="role-code">Code</label>
           <input
+            id="role-code"
             value={code}
             onChange={(event) => setCode(event.target.value)}
             pattern="[a-z][a-z0-9_]*"
@@ -204,27 +259,41 @@ export default function ManageRolesPageMB() {
             required
           />
 
-          <label>Description</label>
+          <label htmlFor="role-description">Description</label>
           <textarea
+            id="role-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
 
-          <label>Scope</label>
-          <select
-            value={scopeType}
-            onChange={(event) =>
-              setScopeType(
-                event.target.value as "system" | "course",
-              )
-            }
-          >
-            <option value="system">System</option>
-            <option value="course">Course</option>
-          </select>
+          {isSuperAdminMB ? (
+            <>
+              <label htmlFor="role-scope">Scope</label>
+              <select
+                id="role-scope"
+                value={scopeType}
+                onChange={(event) =>
+                  setScopeType(
+                    event.target.value as "system" | "course",
+                  )
+                }
+              >
+                <option value="course">Course</option>
+                <option value="system">System</option>
+              </select>
+            </>
+          ) : (
+            <p>
+              Scope: Course. System roles can only be created by Super
+              Admin.
+            </p>
+          )}
 
-          <button type="submit" disabled={isSubmitting}>
-            Create role
+          <button
+            type="submit"
+            disabled={isSubmitting || !isAccessReadyMB}
+          >
+            {isSubmitting ? "Creating..." : "Create role"}
           </button>
         </form>
       )}

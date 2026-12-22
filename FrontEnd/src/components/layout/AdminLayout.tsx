@@ -1,13 +1,55 @@
+import { useEffect, useState } from "react";
 
 import DashboardLayoutMB from "./DashboardLayout";
+
+import { useAuthMB } from "../../features/auth/context/AuthContext";
+import { isUserSuperAdminMB } from "../../features/admin/api/roleApi";
 
 import "../../features/admin/admin-workspace.css";
 
 export default function AdminLayoutMB() {
+  const { user, hasPermissionMB } = useAuthMB();
+
+  const [isSuperAdminMB, setIsSuperAdminMB] = useState(false);
+
+  useEffect(() => {
+    let isMountedMB = true;
+
+    async function loadAdministrativeRoleMB() {
+      if (!user?.id || !hasPermissionMB("role.read")) {
+        if (isMountedMB) {
+          setIsSuperAdminMB(false);
+        }
+
+        return;
+      }
+
+      try {
+        const resultMB = await isUserSuperAdminMB(user.id);
+
+        if (isMountedMB) {
+          setIsSuperAdminMB(resultMB);
+        }
+      } catch {
+        // Fail closed: an unsuccessful role check must not grant
+        // Super Admin presentation or capabilities.
+        if (isMountedMB) {
+          setIsSuperAdminMB(false);
+        }
+      }
+    }
+
+    void loadAdministrativeRoleMB();
+
+    return () => {
+      isMountedMB = false;
+    };
+  }, [user?.id, hasPermissionMB]);
+
   return (
     <div className="admin-workspace">
       <DashboardLayoutMB
-        title="Administrator"
+        title={isSuperAdminMB ? "Super Admin" : "Administrator"}
         links={[
           {
             label: "Dashboard",

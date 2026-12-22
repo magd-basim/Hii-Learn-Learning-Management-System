@@ -1,10 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
 import { useAuthMB } from "../../auth/context/AuthContext";
 
 import {
   assignRoleToUserMB,
   getRolesMB,
   getUserRoleAssignmentsMB,
+  isUserSuperAdminMB,
   removeRoleAssignmentMB,
 } from "../api/roleApi";
 
@@ -27,16 +33,21 @@ type UserAccessManagementPanelPropsMB = {
   userId: number;
 };
 
+function isProtectedRoleMB(role: RoleMB): boolean {
+  return role.is_system || role.scope_type === "system";
+}
+
 export default function UserAccessManagementPanelMB({
   userId,
 }: UserAccessManagementPanelPropsMB) {
-  const { hasPermissionMB } = useAuthMB();
+  const { user, hasPermissionMB } = useAuthMB();
 
   const canReadRolesMB = hasPermissionMB("role.read");
   const canAssignRolesMB = hasPermissionMB("role.assign");
   const canReadPermissionsMB = hasPermissionMB("permission.read");
 
   const [roles, setRoles] = useState<RoleMB[]>([]);
+
   const [assignments, setAssignments] = useState<
     UserRoleAssignmentMB[]
   >([]);
@@ -48,17 +59,24 @@ export default function UserAccessManagementPanelMB({
     "system" | "course"
   >("system");
 
-  const [permissionCourseId, setPermissionCourseId] =
-    useState("");
+  const [permissionCourseId, setPermissionCourseId] = useState("");
 
-  const [effectivePermissions, setEffectivePermissions] =
-    useState<EffectivePermissionMB[]>([]);
+  const [effectivePermissions, setEffectivePermissions] = useState<
+    EffectivePermissionMB[]
+  >([]);
+
+  const [isSuperAdminMB, setIsSuperAdminMB] = useState(false);
+  const [isSuperAdminCheckFailedMB, setIsSuperAdminCheckFailedMB] =
+    useState(false);
+
+  const [refreshKeyMB, setRefreshKeyMB] = useState(0);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [isLoadingPermissions, setIsLoadingPermissions] =
     useState(false);
 
@@ -66,34 +84,76 @@ export default function UserAccessManagementPanelMB({
     (role) => role.id === Number(selectedRoleId),
   );
 
-  async function loadRoleDataMB() {
-    if (!canReadRolesMB) {
-      setIsLoading(false);
-      return;
-    }
+  useEffect(() => {
+    let isMountedMB = true;
 
-    setIsLoading(true);
-    setError("");
+    async function loadRoleDataMB() {
+      if (!canReadRolesMB) {
+        setIsLoading(false);
+        return;
+      }
 
-    try {
-      const [roleResponse, assignmentResponse] =
-        await Promise.all([
+      setIsLoading(true);
+      setError("");
+      setIsSuperAdminCheckFailedMB(false);
+
+      try {
+        const [
+          roleResponseMB,
+          assignmentResponseMB,
+          superAdminStatusMB,
+        ] = await Promise.all([
           getRolesMB(undefined, true),
+
           getUserRoleAssignmentsMB(userId, false),
+
+          user?.id
+            ? isUserSuperAdminMB(user.id)
+                .then((resultMB) => ({
+                  result: resultMB,
+                  failed: false,
+                }))
+                .catch(() => ({
+                  result: false,
+                  failed: true,
+                }))
+            : Promise.resolve({
+                result: false,
+                failed: true,
+              }),
         ]);
 
-      setRoles(roleResponse);
-      setAssignments(assignmentResponse);
-    } catch (requestError) {
-      setError(handleApiErrorMB(requestError));
-    } finally {
-      setIsLoading(false);
-    }
-  }
+        if (!isMountedMB) {
+          return;
+        }
 
-  useEffect(() => {
+        setRoles(roleResponseMB);
+        setAssignments(assignmentResponseMB);
+        setIsSuperAdminMB(superAdminStatusMB.result);
+        setIsSuperAdminCheckFailedMB(superAdminStatusMB.failed);
+
+        if (superAdminStatusMB.failed) {
+          setError(
+            "Could not verify Super Admin status. System role operations are disabled.",
+          );
+        }
+      } catch (requestError) {
+        if (isMountedMB) {
+          setError(handleApiErrorMB(requestError));
+        }
+      } finally {
+        if (isMountedMB) {
+          setIsLoading(false);
+        }
+      }
+    }
+
     void loadRoleDataMB();
-  }, [userId, canReadRolesMB]);
+
+    return () => {
+      isMountedMB = false;
+    };
+  }, [user?.id, userId, canReadRolesMB, refreshKeyMB]);
 
   async function handleAssignRoleMB(
     event: FormEvent<HTMLFormElement>,
@@ -110,15 +170,23 @@ export default function UserAccessManagementPanelMB({
       return;
     }
 
-    let normalizedCourseId: number | undefined;
+    if (
+      isProtectedRoleMB(selectedRoleMB) &&
+      !isSuperAdminMB
+    ) {
+      setError("Only Super Admin can assign system roles.");
+      return;
+    }
+
+    let normalizedCourseIdMB: number | undefined;
 
     if (selectedRoleMB.scope_type === "course") {
-      normalizedCourseId = Number(courseIdInput);
+      normalizedCourseIdMB = Number(courseIdInput);
 
       if (
         !courseIdInput ||
-        !Number.isInteger(normalizedCourseId) ||
-        normalizedCourseId <= 0
+        !Number.isInteger(normalizedCourseIdMB) ||
+        normalizedCourseIdMB <= 0
       ) {
         setError("Enter a valid course ID for this role.");
         return;
@@ -134,14 +202,13 @@ export default function UserAccessManagementPanelMB({
         user_id: userId,
         role_id: selectedRoleMB.id,
         scope_type: selectedRoleMB.scope_type,
-        scope_id: normalizedCourseId ?? null,
+        scope_id: normalizedCourseIdMB ?? null,
       });
 
       setMessage("Role assigned successfully.");
       setSelectedRoleId("");
       setCourseIdInput("");
-
-      await loadRoleDataMB();
+      setRefreshKeyMB((currentMB) => currentMB + 1);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -156,15 +223,26 @@ export default function UserAccessManagementPanelMB({
       return;
     }
 
-    const role = roles.find(
-      (item) => item.id === assignment.role_id,
+    const assignedRoleMB = roles.find(
+      (role) => role.id === assignment.role_id,
     );
 
-    const confirmed = window.confirm(
-      `Revoke ${role?.name ?? "this role"} from this user?`,
+    const protectedAssignmentMB =
+      assignment.scope_type === "system" ||
+      Boolean(
+        assignedRoleMB && isProtectedRoleMB(assignedRoleMB),
+      );
+
+    if (protectedAssignmentMB && !isSuperAdminMB) {
+      setError("Only Super Admin can revoke system role assignments.");
+      return;
+    }
+
+    const confirmedMB = window.confirm(
+      `Revoke ${assignedRoleMB?.name ?? "this role"} from this user?`,
     );
 
-    if (!confirmed) {
+    if (!confirmedMB) {
       return;
     }
 
@@ -179,7 +257,7 @@ export default function UserAccessManagementPanelMB({
       );
 
       setMessage("Role assignment revoked successfully.");
-      await loadRoleDataMB();
+      setRefreshKeyMB((currentMB) => currentMB + 1);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
     } finally {
@@ -199,15 +277,15 @@ export default function UserAccessManagementPanelMB({
       return;
     }
 
-    let normalizedCourseId: number | undefined;
+    let normalizedCourseIdMB: number | undefined;
 
     if (scopeType === "course") {
-      normalizedCourseId = Number(permissionCourseId);
+      normalizedCourseIdMB = Number(permissionCourseId);
 
       if (
         !permissionCourseId ||
-        !Number.isInteger(normalizedCourseId) ||
-        normalizedCourseId <= 0
+        !Number.isInteger(normalizedCourseIdMB) ||
+        normalizedCourseIdMB <= 0
       ) {
         setError("Enter a valid course ID.");
         return;
@@ -218,13 +296,13 @@ export default function UserAccessManagementPanelMB({
     setIsLoadingPermissions(true);
 
     try {
-      const response = await getUserEffectivePermissionsMB(
+      const responseMB = await getUserEffectivePermissionsMB(
         userId,
         scopeType,
-        normalizedCourseId,
+        normalizedCourseIdMB,
       );
 
-      setEffectivePermissions(response);
+      setEffectivePermissions(responseMB);
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
       setEffectivePermissions([]);
@@ -240,18 +318,18 @@ export default function UserAccessManagementPanelMB({
       return "Revoked";
     }
 
-    const now = Date.now();
+    const nowMB = Date.now();
 
     if (
       assignment.starts_at &&
-      new Date(assignment.starts_at).getTime() > now
+      new Date(assignment.starts_at).getTime() > nowMB
     ) {
       return "Scheduled";
     }
 
     if (
       assignment.expires_at &&
-      new Date(assignment.expires_at).getTime() <= now
+      new Date(assignment.expires_at).getTime() <= nowMB
     ) {
       return "Expired";
     }
@@ -275,6 +353,13 @@ export default function UserAccessManagementPanelMB({
         </p>
       )}
 
+      {isSuperAdminCheckFailedMB && (
+        <p role="status">
+          System role assignment and revocation are unavailable
+          because the current administrative role could not be verified.
+        </p>
+      )}
+
       {canReadRolesMB && (
         <>
           <h3>Role assignments</h3>
@@ -286,18 +371,36 @@ export default function UserAccessManagementPanelMB({
           ) : (
             <div className="data-list">
               {assignments.map((assignment) => {
-                const role = roles.find(
-                  (item) => item.id === assignment.role_id,
+                const assignedRoleMB = roles.find(
+                  (role) => role.id === assignment.role_id,
                 );
+
+                const protectedAssignmentMB =
+                  assignment.scope_type === "system" ||
+                  Boolean(
+                    assignedRoleMB &&
+                    isProtectedRoleMB(assignedRoleMB),
+                  );
+
+                const canRevokeAssignmentMB =
+                  canAssignRolesMB &&
+                  assignment.is_active &&
+                  (!protectedAssignmentMB || isSuperAdminMB);
 
                 return (
                   <article
                     className="data-card"
                     key={assignment.id}
                   >
-                    <h4>{role?.name ?? `Role #${assignment.role_id}`}</h4>
+                    <h4>
+                      {assignedRoleMB?.name ??
+                        `Role #${assignment.role_id}`}
+                    </h4>
 
-                    <p>Role code: {role?.code ?? "-"}</p>
+                    <p>
+                      Role code: {assignedRoleMB?.code ?? "-"}
+                    </p>
+
                     <p>Scope: {assignment.scope_type}</p>
 
                     {assignment.scope_type === "course" && (
@@ -324,17 +427,25 @@ export default function UserAccessManagementPanelMB({
                       </p>
                     )}
 
+                    {canRevokeAssignmentMB && (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          void handleRemoveRoleMB(assignment)
+                        }
+                      >
+                        Revoke role
+                      </button>
+                    )}
+
                     {canAssignRolesMB &&
-                      assignment.is_active && (
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() =>
-                            void handleRemoveRoleMB(assignment)
-                          }
-                        >
-                          Revoke role
-                        </button>
+                      assignment.is_active &&
+                      protectedAssignmentMB &&
+                      !isSuperAdminMB && (
+                        <p>
+                          Only Super Admin can revoke this system role.
+                        </p>
                       )}
                   </article>
                 );
@@ -352,9 +463,7 @@ export default function UserAccessManagementPanelMB({
             className="data-form"
             onSubmit={handleAssignRoleMB}
           >
-            <label htmlFor="user-role-select">
-              Role
-            </label>
+            <label htmlFor="user-role-select">Role</label>
 
             <select
               id="user-role-select"
@@ -366,21 +475,27 @@ export default function UserAccessManagementPanelMB({
             >
               <option value="">Select a role</option>
 
-              {roles.map((role) => (
-                <option
-                  key={role.id}
-                  value={role.id}
-                >
-                  {role.name} ({role.scope_type})
-                </option>
-              ))}
+              {roles.map((role) => {
+                const protectedRoleMB = isProtectedRoleMB(role);
+
+                return (
+                  <option
+                    key={role.id}
+                    value={role.id}
+                    disabled={protectedRoleMB && !isSuperAdminMB}
+                  >
+                    {role.name} ({role.scope_type})
+                    {protectedRoleMB && !isSuperAdminMB
+                      ? " - Super Admin only"
+                      : ""}
+                  </option>
+                );
+              })}
             </select>
 
             {selectedRoleMB?.scope_type === "course" && (
               <>
-                <label htmlFor="role-course-id">
-                  Course ID
-                </label>
+                <label htmlFor="role-course-id">Course ID</label>
 
                 <input
                   id="role-course-id"
@@ -396,9 +511,25 @@ export default function UserAccessManagementPanelMB({
               </>
             )}
 
+            {selectedRoleMB &&
+              isProtectedRoleMB(selectedRoleMB) &&
+              !isSuperAdminMB && (
+                <p role="status">
+                  Only Super Admin can assign this system role.
+                </p>
+              )}
+
             <button
               type="submit"
-              disabled={isSubmitting || !selectedRoleMB}
+              disabled={
+                isSubmitting ||
+                !selectedRoleMB ||
+                (Boolean(
+                  selectedRoleMB &&
+                  isProtectedRoleMB(selectedRoleMB),
+                ) &&
+                  !isSuperAdminMB)
+              }
             >
               {isSubmitting ? "Assigning..." : "Assign role"}
             </button>

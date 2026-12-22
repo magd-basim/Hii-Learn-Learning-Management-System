@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -7,7 +6,10 @@ import {
   removePermissionFromRoleMB,
 } from "../api/permissionApi";
 
-import { getRolesMB } from "../api/roleApi";
+import {
+  getRolesMB,
+  isUserSuperAdminMB,
+} from "../api/roleApi";
 
 import type {
   PermissionMB,
@@ -17,12 +19,19 @@ import type {
 import { handleApiErrorMB } from "../../../lib/axios";
 import { useAuthMB } from "../../auth/context/AuthContext";
 
+function isProtectedRoleMB(role: RoleMB): boolean {
+  return role.is_system || role.scope_type === "system";
+}
+
 export default function ManagePermissionsPageMB() {
-  const { hasPermissionMB } = useAuthMB();
+  const { user, hasPermissionMB } = useAuthMB();
 
   const canReadRolesMB = hasPermissionMB("role.read");
+  const canReadPermissionsMB = hasPermissionMB("permission.read");
+
   const canAssignPermissionMB =
     hasPermissionMB("permission.assign");
+
   const canRemovePermissionMB =
     hasPermissionMB("permission.remove");
 
@@ -32,10 +41,25 @@ export default function ManagePermissionsPageMB() {
   const [roleId, setRoleId] = useState("");
   const [permissionId, setPermissionId] = useState("");
 
+  const [isSuperAdminMB, setIsSuperAdminMB] = useState(false);
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const selectedRoleMB = roles.find(
+    (role) => role.id === Number(roleId),
+  );
+
+  const selectedRoleIsProtectedMB = selectedRoleMB
+    ? isProtectedRoleMB(selectedRoleMB)
+    : false;
+
+  const canManageSelectedRoleMB =
+    Boolean(selectedRoleMB) &&
+    (!selectedRoleIsProtectedMB || isSuperAdminMB);
 
   useEffect(() => {
     let isMountedMB = true;
@@ -45,16 +69,36 @@ export default function ManagePermissionsPageMB() {
       setError("");
 
       try {
-        const [permissionItemsMB, roleItemsMB] = await Promise.all([
-          getPermissionsMB(false),
+        const [
+          permissionItemsMB,
+          roleItemsMB,
+          superAdminStatusMB,
+        ] = await Promise.all([
+          canReadPermissionsMB
+            ? getPermissionsMB(false)
+            : Promise.resolve([]),
+
           canReadRolesMB
             ? getRolesMB(undefined, true)
             : Promise.resolve([]),
+
+          canReadRolesMB && user?.id
+            ? isUserSuperAdminMB(user.id).catch(() => false)
+            : Promise.resolve(false),
         ]);
 
-        if (isMountedMB) {
-          setPermissions(permissionItemsMB);
-          setRoles(roleItemsMB);
+        if (!isMountedMB) {
+          return;
+        }
+
+        setPermissions(permissionItemsMB);
+        setRoles(roleItemsMB);
+        setIsSuperAdminMB(superAdminStatusMB);
+
+        if (!canReadPermissionsMB) {
+          setError(
+            "You do not have permission to view available permissions.",
+          );
         }
       } catch (requestError) {
         if (isMountedMB) {
@@ -72,7 +116,7 @@ export default function ManagePermissionsPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, [canReadRolesMB]);
+  }, [user?.id, canReadRolesMB, canReadPermissionsMB]);
 
   async function handleAssignMB() {
     if (!canAssignPermissionMB) {
@@ -85,8 +129,15 @@ export default function ManagePermissionsPageMB() {
       return;
     }
 
-    if (!roleId || !permissionId) {
+    if (!selectedRoleMB || !permissionId) {
       setError("Select a role and a permission.");
+      return;
+    }
+
+    if (selectedRoleIsProtectedMB && !isSuperAdminMB) {
+      setError(
+        "Only Super Admin can modify permissions of system roles.",
+      );
       return;
     }
 
@@ -96,7 +147,7 @@ export default function ManagePermissionsPageMB() {
 
     try {
       await assignPermissionToRoleMB(
-        Number(roleId),
+        selectedRoleMB.id,
         Number(permissionId),
       );
 
@@ -119,8 +170,15 @@ export default function ManagePermissionsPageMB() {
       return;
     }
 
-    if (!roleId || !permissionId) {
+    if (!selectedRoleMB || !permissionId) {
       setError("Select a role and a permission.");
+      return;
+    }
+
+    if (selectedRoleIsProtectedMB && !isSuperAdminMB) {
+      setError(
+        "Only Super Admin can modify permissions of system roles.",
+      );
       return;
     }
 
@@ -130,7 +188,7 @@ export default function ManagePermissionsPageMB() {
 
     try {
       await removePermissionFromRoleMB(
-        Number(roleId),
+        selectedRoleMB.id,
         Number(permissionId),
       );
 
@@ -172,9 +230,7 @@ export default function ManagePermissionsPageMB() {
           <div className="data-form">
             <h2>Role permission assignment</h2>
 
-            <label htmlFor="permission-role">
-              Role
-            </label>
+            <label htmlFor="permission-role">Role</label>
 
             <select
               id="permission-role"
@@ -183,23 +239,30 @@ export default function ManagePermissionsPageMB() {
             >
               <option value="">Select role</option>
 
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name} ({role.scope_type})
-                </option>
-              ))}
+              {roles.map((role) => {
+                const protectedRoleMB = isProtectedRoleMB(role);
+
+                return (
+                  <option
+                    key={role.id}
+                    value={role.id}
+                    disabled={protectedRoleMB && !isSuperAdminMB}
+                  >
+                    {role.name} ({role.scope_type})
+                    {protectedRoleMB && !isSuperAdminMB
+                      ? " - Super Admin only"
+                      : ""}
+                  </option>
+                );
+              })}
             </select>
 
-            <label htmlFor="permission-item">
-              Permission
-            </label>
+            <label htmlFor="permission-item">Permission</label>
 
             <select
               id="permission-item"
               value={permissionId}
-              onChange={(event) =>
-                setPermissionId(event.target.value)
-              }
+              onChange={(event) => setPermissionId(event.target.value)}
             >
               <option value="">Select permission</option>
 
@@ -210,12 +273,23 @@ export default function ManagePermissionsPageMB() {
               ))}
             </select>
 
+            {selectedRoleIsProtectedMB && !isSuperAdminMB && (
+              <p role="status">
+                This is a protected system role. Only Super Admin can
+                modify its permissions.
+              </p>
+            )}
+
             <div className="form-actions">
               {canAssignPermissionMB && (
                 <button
                   type="button"
                   onClick={() => void handleAssignMB()}
-                  disabled={isSubmitting}
+                  disabled={
+                    isSubmitting ||
+                    !canManageSelectedRoleMB ||
+                    !permissionId
+                  }
                 >
                   Assign permission
                 </button>
@@ -225,7 +299,11 @@ export default function ManagePermissionsPageMB() {
                 <button
                   type="button"
                   onClick={() => void handleRemoveMB()}
-                  disabled={isSubmitting}
+                  disabled={
+                    isSubmitting ||
+                    !canManageSelectedRoleMB ||
+                    !permissionId
+                  }
                 >
                   Remove permission
                 </button>
@@ -239,8 +317,8 @@ export default function ManagePermissionsPageMB() {
           <div className="empty-state" role="status">
             <h2>Role list access is required</h2>
             <p>
-              You can view available permissions, but managing role
-              assignments also requires the role.read permission.
+              Managing role permission assignments also requires the
+              role.read permission.
             </p>
           </div>
         )}
@@ -248,7 +326,11 @@ export default function ManagePermissionsPageMB() {
       <section>
         <h2>Available permissions</h2>
 
-        {permissions.length === 0 ? (
+        {!canReadPermissionsMB ? (
+          <div className="empty-state">
+            <p>Permission list access is not available.</p>
+          </div>
+        ) : permissions.length === 0 ? (
           <div className="empty-state">
             <p>No permissions were returned.</p>
           </div>

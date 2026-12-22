@@ -1,8 +1,10 @@
 import apiClientMB from "../../../lib/axios";
+
 import type {
   RoleMB,
   RoleCreateRequestMB,
-  RoleAssignmentRequestMB,UserRoleAssignmentMB,
+  RoleAssignmentRequestMB,
+  UserRoleAssignmentMB,
 } from "../types/adminTypes";
 
 export async function getRolesMB(
@@ -20,20 +22,13 @@ export async function getRolesMB(
 }
 
 export async function getRoleDetailsMB(roleId: number) {
-  const response = await apiClientMB.get<RoleMB>(
-    `/roles/${roleId}`,
-  );
+  const response = await apiClientMB.get<RoleMB>(`/roles/${roleId}`);
 
   return response.data;
 }
 
-export async function createRoleMB(
-  data: RoleCreateRequestMB,
-) {
-  const response = await apiClientMB.post<RoleMB>(
-    "/roles",
-    data,
-  );
+export async function createRoleMB(data: RoleCreateRequestMB) {
+  const response = await apiClientMB.post<RoleMB>("/roles", data);
 
   return response.data;
 }
@@ -54,7 +49,6 @@ export async function getUserRoleAssignmentsMB(
   return response.data;
 }
 
-
 export async function updateRoleMB(
   roleId: number,
   data: {
@@ -72,9 +66,7 @@ export async function updateRoleMB(
 }
 
 export async function deleteRoleMB(roleId: number) {
-  const response = await apiClientMB.delete(
-    `/roles/${roleId}`,
-  );
+  const response = await apiClientMB.delete(`/roles/${roleId}`);
 
   return response.data;
 }
@@ -82,10 +74,7 @@ export async function deleteRoleMB(roleId: number) {
 export async function assignRoleToUserMB(
   data: RoleAssignmentRequestMB,
 ) {
-  const response = await apiClientMB.post(
-    "/roles/assign",
-    data,
-  );
+  const response = await apiClientMB.post("/roles/assign", data);
 
   return response.data;
 }
@@ -102,4 +91,66 @@ export async function removeRoleAssignmentMB(
   );
 
   return response.data;
+}
+
+/**
+ * Checks whether the supplied user currently holds the built-in
+ * super_admin role in the system scope.
+ *
+ * This is a UI capability check only. The backend remains responsible
+ * for authorizing every protected operation.
+ */
+export async function isUserSuperAdminMB(
+  userId: number,
+): Promise<boolean> {
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return false;
+  }
+
+  const [systemRolesMB, assignmentsMB] = await Promise.all([
+    getRolesMB("system", true),
+    getUserRoleAssignmentsMB(userId, false),
+  ]);
+
+  const superAdminRoleMB = systemRolesMB.find(
+    (role) =>
+      role.code === "super_admin" &&
+      role.scope_type === "system" &&
+      role.is_active,
+  );
+
+  if (!superAdminRoleMB) {
+    return false;
+  }
+
+  const nowMB = Date.now();
+
+  return assignmentsMB.some((assignment) => {
+    if (
+      assignment.role_id !== superAdminRoleMB.id ||
+      assignment.scope_type !== "system" ||
+      assignment.scope_id !== null ||
+      !assignment.is_active
+    ) {
+      return false;
+    }
+
+    const startsAtMB = assignment.starts_at
+      ? new Date(assignment.starts_at).getTime()
+      : null;
+
+    const expiresAtMB = assignment.expires_at
+      ? new Date(assignment.expires_at).getTime()
+      : null;
+
+    if (startsAtMB !== null && startsAtMB > nowMB) {
+      return false;
+    }
+
+    if (expiresAtMB !== null && expiresAtMB <= nowMB) {
+      return false;
+    }
+
+    return true;
+  });
 }
