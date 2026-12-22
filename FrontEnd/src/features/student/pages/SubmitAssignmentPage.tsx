@@ -1,7 +1,6 @@
 import {
   useState,
   type FormEvent,
-  type ChangeEvent,
 } from "react";
 
 import {
@@ -15,6 +14,12 @@ import {
   uploadSubmissionFileMB,
 } from "../api/studentApi";
 
+import FileUploadFieldMB from "../../../components/forms/FileUploadField";
+import ButtonMB from "../../../components/common/Button";
+import CardMB from "../../../components/common/Card";
+import PageContainerMB from "../../../components/common/PageContainer";
+import PageHeaderMB from "../../../components/common/PageHeader";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function SubmitAssignmentPageMB() {
@@ -26,14 +31,33 @@ export default function SubmitAssignmentPageMB() {
 
   const [textAnswer, setTextAnswer] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleFileSelectionMB(
-    event: ChangeEvent<HTMLInputElement>,
-  ) {
-    setSelectedFiles(
-      Array.from(event.target.files ?? []),
+  function handleFilesSelectedMB(filesMB: File[]) {
+    setSelectedFiles((currentMB) => {
+      const mergedFilesMB = [...currentMB, ...filesMB];
+
+      const uniqueFilesMB = new Map<string, File>();
+
+      for (const fileMB of mergedFilesMB) {
+        const keyMB = [
+          fileMB.name,
+          fileMB.size,
+          fileMB.lastModified,
+        ].join(":");
+
+        uniqueFilesMB.set(keyMB, fileMB);
+      }
+
+      return Array.from(uniqueFilesMB.values());
+    });
+  }
+
+  function handleRemoveFileMB(indexMB: number) {
+    setSelectedFiles((currentMB) =>
+      currentMB.filter((_, currentIndexMB) => currentIndexMB !== indexMB),
     );
   }
 
@@ -41,6 +65,10 @@ export default function SubmitAssignmentPageMB() {
     event: FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
 
     if (
       !assignmentId ||
@@ -52,9 +80,7 @@ export default function SubmitAssignmentPageMB() {
     }
 
     if (!textAnswer.trim() && selectedFiles.length === 0) {
-      setError(
-        "Enter an answer or select at least one file.",
-      );
+      setError("Enter an answer or select at least one file.");
       return;
     }
 
@@ -62,21 +88,21 @@ export default function SubmitAssignmentPageMB() {
     setIsSubmitting(true);
 
     try {
-      const uploadedFiles = await Promise.all(
-        selectedFiles.map((file) =>
-          uploadSubmissionFileMB(file),
+      const uploadedFilesMB = await Promise.all(
+        selectedFiles.map((fileMB) =>
+          uploadSubmissionFileMB(fileMB),
         ),
       );
 
-      const fileIds = uploadedFiles.map(
-        (uploadedFile) => uploadedFile.file.id,
+      const fileIdsMB = uploadedFilesMB.map(
+        (uploadedFileMB) => uploadedFileMB.file.id,
       );
 
       await submitAssignmentMB(
         Number(assignmentId),
         {
           text_answer: textAnswer.trim() || null,
-          file_ids: fileIds,
+          file_ids: fileIdsMB,
         },
       );
 
@@ -94,75 +120,87 @@ export default function SubmitAssignmentPageMB() {
   }
 
   return (
-    <section className="page-section">
-      <h1>Submit Assignment</h1>
+    <PageContainerMB className="max-w-4xl">
+      <PageHeaderMB
+        title="Submit assignment"
+        description="Write your answer, attach any required files, and submit your work."
+        actions={
+          <Link
+            to={`/student/assignments/${assignmentId ?? ""}`}
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          >
+            Cancel
+          </Link>
+        }
+      />
 
       {error && (
-        <p className="form-error">
+        <div
+          className="mb-5 rounded-xl border border-danger/30 bg-danger-bg/40 p-4 text-sm leading-6 text-danger"
+          role="alert"
+        >
           {error}
-        </p>
+        </div>
       )}
 
-      <form
-        className="data-form"
-        onSubmit={handleSubmitAssignmentMB}
-      >
-        <label htmlFor="text-answer">
-          Text answer
-        </label>
+      <CardMB>
+        <form
+          className="space-y-6"
+          onSubmit={handleSubmitAssignmentMB}
+        >
+          <div className="flex min-w-0 flex-col gap-2">
+            <label
+              htmlFor="text-answer"
+              className="text-sm font-medium text-text-secondary"
+            >
+              Text answer
+            </label>
 
-        <textarea
-          id="text-answer"
-          value={textAnswer}
-          onChange={(event) =>
-            setTextAnswer(event.target.value)
-          }
-          maxLength={50000}
-          rows={10}
-          placeholder="Write your answer here..."
-        />
-
-        <label htmlFor="submission-files">
-          Attach files
-        </label>
-
-        <input
-          id="submission-files"
-          type="file"
-          multiple
-          onChange={handleFileSelectionMB}
-        />
-
-        {selectedFiles.length > 0 && (
-          <div className="data-card">
-            <h2>Selected files</h2>
-
-            <ul>
-              {selectedFiles.map((file, index) => (
-                <li key={`${file.name}-${index}`}>
-                  {file.name} (
-                  {Math.ceil(file.size / 1024)} KB)
-                </li>
-              ))}
-            </ul>
+            <textarea
+              id="text-answer"
+              name="text_answer"
+              value={textAnswer}
+              onChange={(event) =>
+                setTextAnswer(event.currentTarget.value)
+              }
+              maxLength={50000}
+              rows={10}
+              placeholder="Write your answer here..."
+              className="min-h-48 w-full min-w-0 resize-y rounded-xl border border-border bg-background-soft px-4 py-3 text-sm leading-7 text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-brand-primary/15"
+            />
           </div>
-        )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-        >
-          {isSubmitting
-            ? "Uploading and submitting..."
-            : "Submit assignment"}
-        </button>
+          <FileUploadFieldMB
+            label="Attachments"
+            multiple
+            disabled={isSubmitting}
+            helperText="You can select multiple files and remove any attachment before submitting."
+            selectedFiles={selectedFiles}
+            onFilesSelected={handleFilesSelectedMB}
+            onRemoveFile={handleRemoveFileMB}
+          />
 
-        <Link
-          to={`/student/assignments/${assignmentId}`}
-        >
-          Cancel
-        </Link>
-      </form>
-    </section>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle pt-5">
+            <Link
+              to={`/student/assignments/${assignmentId ?? ""}`}
+              className="inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              Cancel
+            </Link>
+
+            <ButtonMB
+              type="submit"
+              disabled={
+                !textAnswer.trim() && selectedFiles.length === 0
+              }
+              isLoading={isSubmitting}
+              loadingText="Uploading and submitting..."
+            >
+              Submit assignment
+            </ButtonMB>
+          </div>
+        </form>
+      </CardMB>
+    </PageContainerMB>
   );
 }

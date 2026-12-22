@@ -1,52 +1,118 @@
 import apiClientMB from "../../../lib/axios";
 
+function getSafeFilenameMB(
+  contentDispositionMB: string | undefined,
+  fallbackFilenameMB: string,
+): string {
+  const encodedMatchMB = contentDispositionMB?.match(
+    /filename\*\s*=\s*UTF-8''([^;]+)/i,
+  );
+
+  const regularMatchMB = contentDispositionMB?.match(
+    /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i,
+  );
+
+  let filenameMB = fallbackFilenameMB;
+
+  if (encodedMatchMB?.[1]) {
+    try {
+      filenameMB = decodeURIComponent(
+        encodedMatchMB[1].trim().replace(/^"|"$/g, ""),
+      );
+    } catch {
+      filenameMB = encodedMatchMB[1].trim();
+    }
+  } else if (regularMatchMB) {
+    filenameMB = (
+      regularMatchMB[1] ??
+      regularMatchMB[2] ??
+      fallbackFilenameMB
+    ).trim();
+  }
+
+  const safeFilenameMB = filenameMB
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .trim();
+
+  return safeFilenameMB || fallbackFilenameMB;
+}
+
+function resolveApiFileUrlMB(fileUrlMB: string): string {
+  const configuredBaseUrlMB =
+    apiClientMB.defaults.baseURL ?? window.location.origin;
+
+  const apiBaseUrlMB = new URL(
+    configuredBaseUrlMB,
+    window.location.origin,
+  );
+
+  const baseDirectoryMB =
+    `${apiBaseUrlMB.toString().replace(/\/+$/, "")}/`;
+
+  const downloadUrlMB = new URL(
+    fileUrlMB,
+    baseDirectoryMB,
+  );
+
+  if (
+    downloadUrlMB.protocol !== "http:" &&
+    downloadUrlMB.protocol !== "https:"
+  ) {
+    throw new Error("Unsupported file download URL.");
+  }
+
+  if (downloadUrlMB.origin !== apiBaseUrlMB.origin) {
+    throw new Error(
+      "The file URL does not belong to the configured API server.",
+    );
+  }
+
+  return downloadUrlMB.toString();
+}
+
 export async function downloadStoredFileMB(
   fileUrl: string,
   fallbackFilename: string,
 ): Promise<void> {
-  const downloadUrl = new URL(
-    fileUrl,
-    apiClientMB.defaults.baseURL ??
-      window.location.origin,
-  ).toString();
+  if (!fileUrl.trim()) {
+    throw new Error("The file download URL is missing.");
+  }
 
-  const response = await apiClientMB.get<Blob>(
-    downloadUrl,
+  const downloadUrlMB = resolveApiFileUrlMB(fileUrl);
+
+  const responseMB = await apiClientMB.get<Blob>(
+    downloadUrlMB,
     {
       responseType: "blob",
     },
   );
 
-  const contentDisposition = response.headers[
+  const contentDispositionMB = responseMB.headers[
     "content-disposition"
   ] as string | undefined;
 
-  const encodedFilename = contentDisposition?.match(
-    /filename\*=UTF-8''([^;]+)/i,
-  )?.[1];
-
-  const regularFilename = contentDisposition?.match(
-    /filename="?([^";]+)"?/i,
-  )?.[1];
-
-  const filename = encodedFilename
-    ? decodeURIComponent(encodedFilename)
-    : regularFilename ?? fallbackFilename;
-
-  const blobUrl = window.URL.createObjectURL(
-    response.data,
+  const filenameMB = getSafeFilenameMB(
+    contentDispositionMB,
+    fallbackFilename,
   );
 
-  const downloadLink = document.createElement("a");
+  const blobUrlMB = window.URL.createObjectURL(
+    responseMB.data,
+  );
 
-  downloadLink.href = blobUrl;
-  downloadLink.download = filename;
+  const downloadLinkMB = document.createElement("a");
 
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  downloadLink.remove();
+  try {
+    downloadLinkMB.href = blobUrlMB;
+    downloadLinkMB.download = filenameMB;
 
-  window.setTimeout(() => {
-    window.URL.revokeObjectURL(blobUrl);
-  }, 1000);
+    document.body.appendChild(downloadLinkMB);
+    downloadLinkMB.click();
+  } finally {
+    downloadLinkMB.remove();
+
+    window.setTimeout(() => {
+      window.URL.revokeObjectURL(blobUrlMB);
+    }, 1000);
+  }
 }
