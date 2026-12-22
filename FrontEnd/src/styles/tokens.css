@@ -1,92 +1,78 @@
 
 /*
- * Hii Learn — Design Tokens
- * Part 01 — Visual Foundation
+ * Hii Learn — Unified Design Tokens
+ * Part 01 — Foundation
  *
- * Central source of truth for:
- * Colors, typography, spacing, radius, elevation and layout.
+ * Legacy variable names are retained as aliases so existing
+ * feature styles continue working during the gradual migration.
  */
 
 :root {
   color-scheme: dark;
 
-  /* ========================================
-     Brand
-  ======================================== */
+  /* Brand */
+  --color-brand-primary: #8B5CF6;
+  --color-brand-primary-hover: #9D78FF;
+  --color-brand-primary-active: #7545DC;
+  --color-brand-primary-soft: #30234D;
+  --color-brand-secondary: #C4B5FD;
 
-  --color-primary: #8B5CF6;
-  --color-primary-hover: #9D78FF;
-  --color-primary-active: #7545DC;
-  --color-primary-soft: #30234D;
-  --color-primary-subtle: #211832;
-  --color-secondary: #C4B5FD;
+  /* Legacy brand aliases */
+  --color-primary: var(--color-brand-primary);
+  --color-primary-hover: var(--color-brand-primary-hover);
+  --color-primary-active: var(--color-brand-primary-active);
+  --color-primary-soft: var(--color-brand-primary-soft);
+  --color-primary-subtle: #211B32;
+  --color-secondary: var(--color-brand-secondary);
 
-  /* ========================================
-     Backgrounds
-  ======================================== */
-
+  /* Backgrounds */
   --color-background: #0B0A12;
-  --color-background-elevated: #100E19;
+  --color-background-soft: #100E19;
+  --color-background-elevated: #151321;
 
-  /* ========================================
-     Surfaces
-  ======================================== */
-
+  /* Surfaces */
   --color-surface: #151321;
   --color-surface-elevated: #1D1A2C;
   --color-surface-hover: #262139;
   --color-surface-selected: #302747;
 
-  /* ========================================
-     Typography Colors
-  ======================================== */
-
+  /* Text */
   --color-text-primary: #F7F5FC;
   --color-text-secondary: #C1BBCF;
   --color-text-muted: #91899F;
   --color-text-disabled: #6F687C;
   --color-text-on-primary: #FFFFFF;
 
-  /* ========================================
-     Borders
-  ======================================== */
-
+  /* Borders */
   --color-border: #332E43;
   --color-border-subtle: #292538;
   --color-border-strong: #49415E;
   --color-border-focus: #9A7CF0;
 
-  /* ========================================
-     Semantic Colors
-  ======================================== */
-
+  /* Semantic colors */
   --color-success: #34D399;
   --color-success-bg: #12352B;
 
   --color-warning: #FBBF24;
   --color-warning-bg: #3D3018;
 
-  --color-error: #FB7185;
-  --color-error-bg: #3D202B;
+  --color-danger: #FB7185;
+  --color-danger-bg: #3D202B;
 
   --color-info: #60A5FA;
   --color-info-bg: #1B2D45;
 
-  /* ========================================
-     Typography
-  ======================================== */
+  /* Legacy semantic aliases */
+  --color-error: var(--color-danger);
+  --color-error-bg: var(--color-danger-bg);
 
+  /* Typography */
   --font-family-base:
     "Manrope Variable",
     "Cairo Variable",
-    sans-serif;
-
-  --font-family-arabic:
-    "Cairo Variable",
-    sans-serif;
-
-  --font-family-english:
-    "Manrope Variable",
+    "Segoe UI",
+    Tahoma,
+    Arial,
     sans-serif;
 
   --font-size-xs: 0.75rem;
@@ -103,12 +89,9 @@
 
   --line-height-tight: 1.25;
   --line-height-base: 1.7;
-  --line-height-relaxed: 1.85;
+  --line-height-relaxed: 1.8;
 
-  /* ========================================
-     Spacing
-  ======================================== */
-
+  /* Spacing */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -120,67 +103,45 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* ========================================
-     Radius
-  ======================================== */
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  /* Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
   --radius-full: 999px;
 
-  /* ========================================
-     Elevation
-  ======================================== */
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgb(0 0 0 / 18%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 26%);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 34%);
 
-  --shadow-sm:
-    0 2px 8px rgb(0 0 0 / 18%);
+  --shadow-soft: 0 2px 10px rgb(0 0 0 / 18%);
+  --shadow-card: 0 8px 24px rgb(0 0 0 / 22%);
+  --shadow-elevated: 0 16px 40px rgb(0 0 0 / 30%);
+  --shadow-glow: 0 0 32px rgb(139 92 246 / 14%);
 
-  --shadow-md:
-    0 8px 24px rgb(0 0 0 / 26%);
-
-  --shadow-lg:
-    0 16px 40px rgb(0 0 0 / 34%);
-
-  --shadow-glow:
-    0 0 32px rgb(139 92 246 / 14%);
-
-  /* ========================================
-     Layout
-  ======================================== */
-
+  /* Layout */
   --content-width: 1440px;
-  --public-content-width: 1200px;
-  --sidebar-width: 270px;
-  --header-height: 76px;
+  --public-content-width: 1100px;
+  --sidebar-width: 260px;
+  --header-height: 72px;
 
-  /* ========================================
-     Motion
-  ======================================== */
-
+  /* Motion */
   --transition-fast: 140ms ease;
   --transition-base: 200ms ease;
-  --transition-slow: 300ms ease;
 }
 
-/* ========================================
-   Font Utilities
-======================================== */
-
+/* Arabic and English typography helpers */
 .font-arabic {
-  font-family: var(--font-family-arabic);
+  font-family: "Cairo Variable", sans-serif;
 }
 
 .font-english {
-  font-family: var(--font-family-english);
+  font-family: "Manrope Variable", sans-serif;
 }
 
-/* ========================================
-   Global Motion Accessibility
-======================================== */
-
+/* Motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

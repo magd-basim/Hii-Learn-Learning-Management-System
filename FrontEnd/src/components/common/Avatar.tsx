@@ -27,8 +27,7 @@ export default function AvatarMB({
   size = "medium",
   className,
 }: AvatarPropsMB) {
-  const [hasImageErrorMB, setHasImageErrorMB] =
-    useState(false);
+  const [hasImageErrorMB, setHasImageErrorMB] = useState(false);
 
   useEffect(() => {
     setHasImageErrorMB(false);
@@ -63,7 +62,10 @@ export default function AvatarMB({
 
   return (
     <span
-      className={avatarClassNameMB}
+      className={cnMB(
+        avatarClassNameMB,
+        "avatar-fallback",
+      )}
       role="img"
       aria-label={`${name || "User"} avatar`}
     >

@@ -69,20 +69,11 @@ function getStatusToneMB(
 }
 
 const statusToneClassesMB: Record<StatusToneMB, string> = {
-  success:
-    "border-success/20 bg-success-bg text-success",
-
-  warning:
-    "border-warning/20 bg-warning-bg text-warning",
-
-  error:
-    "border-danger/20 bg-danger-bg text-danger",
-
-  info:
-    "border-info/20 bg-info-bg text-info",
-
-  neutral:
-    "border-border bg-surface-elevated text-text-secondary",
+  success: "status-tone-success",
+  warning: "status-tone-warning",
+  error: "status-tone-error",
+  info: "status-tone-info",
+  neutral: "status-tone-neutral",
 };
 
 export default function StatusBadgeMB({
@@ -99,16 +90,14 @@ export default function StatusBadgeMB({
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
 
-  const statusLabelMB =
-    normalizedStatusMB || "unknown";
+  const statusLabelMB = normalizedStatusMB || "unknown";
 
-  const statusToneMB =
-    getStatusToneMB(normalizedStatusMB);
+  const statusToneMB = getStatusToneMB(normalizedStatusMB);
 
   return (
     <span
       className={cnMB(
-        "inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize",
+        "status-badge inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize",
         statusToneClassesMB[statusToneMB],
         `status-${statusClassMB}`,
         className,
