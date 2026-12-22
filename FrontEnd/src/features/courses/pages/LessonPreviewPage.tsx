@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -6,6 +7,7 @@ import { getLessonPreviewMB } from "../api/courseApi";
 
 import LoadingSpinnerMB from "../../../components/feedback/LoadingSpinner";
 import ErrorStateMB from "../../../components/feedback/ErrorState";
+
 import { handleApiErrorMB } from "../../../lib/axios";
 
 export default function LessonPreviewPageMB() {
@@ -22,13 +24,17 @@ export default function LessonPreviewPageMB() {
     let isMountedMB = true;
 
     async function loadLessonPreviewMB() {
-      const parsedLessonId = Number(lessonId);
+      setIsLoading(true);
+      setError("");
+      setLesson(null);
+
+      const parsedLessonIdMB = Number(lessonId);
 
       if (
-        !slug ||
+        !slug?.trim() ||
         !lessonId ||
-        !Number.isInteger(parsedLessonId) ||
-        parsedLessonId <= 0
+        !Number.isSafeInteger(parsedLessonIdMB) ||
+        parsedLessonIdMB <= 0
       ) {
         setError("Invalid lesson information.");
         setIsLoading(false);
@@ -36,14 +42,16 @@ export default function LessonPreviewPageMB() {
       }
 
       try {
-        const response = await getLessonPreviewMB(parsedLessonId);
+        const responseMB = await getLessonPreviewMB(
+          parsedLessonIdMB,
+        );
 
         if (isMountedMB) {
-          setLesson(response);
+          setLesson(responseMB);
         }
-      } catch (requestError) {
+      } catch (requestErrorMB) {
         if (isMountedMB) {
-          setError(handleApiErrorMB(requestError));
+          setError(handleApiErrorMB(requestErrorMB));
         }
       } finally {
         if (isMountedMB) {
@@ -59,30 +67,46 @@ export default function LessonPreviewPageMB() {
     };
   }, [slug, lessonId]);
 
+  const courseUrlMB = `/courses/${encodeURIComponent(slug ?? "")}`;
+
   if (isLoading) {
-    return <LoadingSpinnerMB label="Loading lesson preview..." />;
+    return (
+      <section className="page-section" aria-busy="true">
+        <LoadingSpinnerMB label="Loading lesson preview..." />
+      </section>
+    );
   }
 
   if (error || !lesson) {
     return (
       <section className="page-section">
-        <Link to={`/courses/${encodeURIComponent(slug ?? "")}`}>
-          Back to course
+        <Link to={courseUrlMB} className="home-text-link">
+          ← Back to course
         </Link>
 
-        <ErrorStateMB message={error || "Lesson preview is unavailable."} />
+        <div className="mt-6">
+          <ErrorStateMB
+            title="Lesson preview unavailable"
+            message={error || "Preview content is not available."}
+          />
+        </div>
       </section>
     );
   }
 
   return (
     <section className="page-section">
-      <Link to={`/courses/${encodeURIComponent(slug ?? "")}`}>
-        Back to course
+      <Link
+        to={courseUrlMB}
+        className="home-text-link"
+      >
+        ← Back to course
       </Link>
 
-      <article>
-        <p className="preview-label">Lesson Preview</p>
+      <article className="mt-6">
+        <p className="preview-label">
+          Lesson Preview
+        </p>
 
         <h1>{lesson.title}</h1>
 
@@ -97,13 +121,16 @@ export default function LessonPreviewPageMB() {
         {lesson.content_type === "text" && lesson.content && (
           <section>
             <h2>Lesson content</h2>
-            <div>{lesson.content}</div>
+            <div className="whitespace-pre-wrap">
+              {lesson.content}
+            </div>
           </section>
         )}
 
-        {lesson.video_url && (
+        {lesson.content_type === "video" && lesson.video_url && (
           <section>
             <h2>Lesson video</h2>
+
             <p>
               <a
                 href={lesson.video_url}
@@ -116,10 +143,24 @@ export default function LessonPreviewPageMB() {
           </section>
         )}
 
-        {lesson.content_type === "external" && lesson.video_url && (
-          <p>
-            This lesson contains external learning content.
-          </p>
+        {lesson.content_type === "external" && (
+          <section>
+            <h2>External learning content</h2>
+
+            {lesson.video_url ? (
+              <a
+                href={lesson.video_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open external learning resource
+              </a>
+            ) : (
+              <p>
+                External learning content is not available.
+              </p>
+            )}
+          </section>
         )}
 
         {!lesson.content && !lesson.video_url && (
