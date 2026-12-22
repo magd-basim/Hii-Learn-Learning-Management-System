@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { getAuditLogsMB } from "../api/auditApi";
 import { getAdminDashboardStatisticsMB } from "../api/adminApi";
+import { isUserSuperAdminMB } from "../api/roleApi";
 
 import type {
   AuditLogMB,
@@ -11,21 +13,71 @@ import type {
 import { handleApiErrorMB } from "../../../lib/axios";
 import { useAuthMB } from "../../auth/context/AuthContext";
 
+type DashboardLinkMB = {
+  label: string;
+  path: string;
+  permission: string;
+};
+
+const DASHBOARD_LINKS_MB: DashboardLinkMB[] = [
+  {
+    label: "Manage users",
+    path: "/admin/users",
+    permission: "user.read",
+  },
+  {
+    label: "Manage roles",
+    path: "/admin/roles",
+    permission: "role.read",
+  },
+  {
+    label: "Manage permissions",
+    path: "/admin/permissions",
+    permission: "permission.read",
+  },
+  {
+    label: "Manage courses",
+    path: "/admin/courses",
+    permission: "course.read",
+  },
+  {
+    label: "Manage enrollments",
+    path: "/admin/enrollments",
+    permission: "enrollment.read",
+  },
+  {
+    label: "Audit logs",
+    path: "/admin/audit-logs",
+    permission: "audit_logs.read",
+  },
+];
+
 export default function AdminDashboardPageMB() {
-  const { hasPermissionMB } = useAuthMB();
+  const { user, hasPermissionMB } = useAuthMB();
+
+  const canReadDashboardStatisticsMB =
+    hasPermissionMB("user.read") &&
+    hasPermissionMB("course.read") &&
+    hasPermissionMB("enrollment.read");
+
+  const canReadAuditLogsMB =
+    hasPermissionMB("audit_logs.read");
+
+  const canReadRolesMB =
+    hasPermissionMB("role.read");
 
   const [statistics, setStatistics] =
     useState<AdminDashboardStatisticsMB | null>(null);
 
-  const [recentLogs, setRecentLogs] = useState<AuditLogMB[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [recentLogs, setRecentLogs] =
+    useState<AuditLogMB[]>([]);
 
-  const canReadDashboardStatisticsMB =
-  hasPermissionMB("user.read") &&
-  hasPermissionMB("course.read") &&
-  hasPermissionMB("enrollment.read");
-  const canReadAuditLogsMB = hasPermissionMB("audit_logs.read");
+  const [isSuperAdminMB, setIsSuperAdminMB] =
+    useState(false);
+
+  const [error, setError] = useState("");
+
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMountedMB = true;
@@ -36,32 +88,62 @@ export default function AdminDashboardPageMB() {
 
       const errorsMB: string[] = [];
 
-      if (canReadDashboardStatisticsMB) {
-        try {
-          const result = await getAdminDashboardStatisticsMB();
+      const tasksMB: Promise<void>[] = [];
 
-          if (isMountedMB) {
-            setStatistics(result);
-          }
-        } catch (requestError) {
-          errorsMB.push(handleApiErrorMB(requestError));
-        }
+      if (canReadDashboardStatisticsMB) {
+        tasksMB.push(
+          getAdminDashboardStatisticsMB()
+            .then((resultMB) => {
+              if (isMountedMB) {
+                setStatistics(resultMB);
+              }
+            })
+            .catch((requestError) => {
+              errorsMB.push(handleApiErrorMB(requestError));
+            }),
+        );
+      } else {
+        setStatistics(null);
       }
 
       if (canReadAuditLogsMB) {
-        try {
-          const result = await getAuditLogsMB({
+        tasksMB.push(
+          getAuditLogsMB({
             limit: 10,
             offset: 0,
-          });
-
-          if (isMountedMB) {
-            setRecentLogs(result);
-          }
-        } catch (requestError) {
-          errorsMB.push(handleApiErrorMB(requestError));
-        }
+          })
+            .then((resultMB) => {
+              if (isMountedMB) {
+                setRecentLogs(resultMB);
+              }
+            })
+            .catch((requestError) => {
+              errorsMB.push(handleApiErrorMB(requestError));
+            }),
+        );
+      } else {
+        setRecentLogs([]);
       }
+
+      if (canReadRolesMB && user?.id) {
+        tasksMB.push(
+          isUserSuperAdminMB(user.id)
+            .then((resultMB) => {
+              if (isMountedMB) {
+                setIsSuperAdminMB(resultMB);
+              }
+            })
+            .catch(() => {
+              if (isMountedMB) {
+                setIsSuperAdminMB(false);
+              }
+            }),
+        );
+      } else {
+        setIsSuperAdminMB(false);
+      }
+
+      await Promise.all(tasksMB);
 
       if (isMountedMB) {
         setError(errorsMB.join(" | "));
@@ -74,11 +156,38 @@ export default function AdminDashboardPageMB() {
     return () => {
       isMountedMB = false;
     };
-  }, [canReadDashboardStatisticsMB, canReadAuditLogsMB]);
+  }, [
+    user?.id,
+    canReadDashboardStatisticsMB,
+    canReadAuditLogsMB,
+    canReadRolesMB,
+  ]);
+
+  const visibleDashboardLinksMB = DASHBOARD_LINKS_MB.filter(
+    (item) => hasPermissionMB(item.permission),
+  );
 
   return (
     <section className="page-section">
-      <h1>Administrator Dashboard</h1>
+      <header>
+        <p>
+          {isSuperAdminMB
+            ? "SUPER ADMIN WORKSPACE"
+            : "ADMINISTRATION WORKSPACE"}
+        </p>
+
+        <h1>
+          {isSuperAdminMB
+            ? "Super Admin Dashboard"
+            : "Administrator Dashboard"}
+        </h1>
+
+        <p>
+          {isSuperAdminMB
+            ? "Manage system-level access and oversee platform operations."
+            : "Manage the platform resources available to your administrative role."}
+        </p>
+      </header>
 
       {error && (
         <p className="form-error" role="alert">
@@ -90,10 +199,42 @@ export default function AdminDashboardPageMB() {
         <p>Loading dashboard...</p>
       ) : (
         <>
-         {canReadDashboardStatisticsMB && statistics && (
-            <>
-              <h2>Platform statistics</h2>
+          <section>
+            <h2>Quick access</h2>
 
+            {visibleDashboardLinksMB.length === 0 ? (
+              <p>
+                No administrative sections are available for your
+                current permissions.
+              </p>
+            ) : (
+              <div className="data-grid">
+                {visibleDashboardLinksMB.map((item) => (
+                  <article
+                    className="data-card"
+                    key={item.path}
+                  >
+                    <h3>{item.label}</h3>
+
+                    <Link to={item.path}>
+                      Open section
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <h2>Platform statistics</h2>
+
+            {!canReadDashboardStatisticsMB ? (
+              <p>
+                The statistics endpoint requires all of these
+                permissions: user.read, course.read, and
+                enrollment.read.
+              </p>
+            ) : statistics ? (
               <div className="data-grid">
                 <article className="data-card">
                   <h3>Total users</h3>
@@ -125,86 +266,148 @@ export default function AdminDashboardPageMB() {
                   <p>{statistics.completed_enrollments}</p>
                 </article>
               </div>
+            ) : (
+              <p>Platform statistics are currently unavailable.</p>
+            )}
+          </section>
 
-              <h2>Recent user registrations</h2>
+          {statistics && canReadDashboardStatisticsMB && (
+            <>
+              <section>
+                <h2>Recent user registrations</h2>
 
-              {statistics.recent_users.length === 0 ? (
-                <p>No recent users.</p>
-              ) : (
-                <div className="data-list">
-                  {statistics.recent_users.map((user) => (
-                    <article className="data-card" key={user.id}>
-                      <strong>
-                        {user.first_name} {user.last_name}
-                      </strong>
-                      <p>{user.email}</p>
-                      <small>
-                        {new Date(user.created_at).toLocaleString()}
-                      </small>
-                    </article>
-                  ))}
-                </div>
-              )}
+                {statistics.recent_users.length === 0 ? (
+                  <p>No recent users.</p>
+                ) : (
+                  <div className="data-list">
+                    {statistics.recent_users.map((registeredUserMB) => (
+                      <article
+                        className="data-card"
+                        key={registeredUserMB.id}
+                      >
+                        <strong>
+                          {registeredUserMB.first_name}{" "}
+                          {registeredUserMB.last_name}
+                        </strong>
 
-              <h2>Recent courses</h2>
+                        <p>{registeredUserMB.email}</p>
 
-              {statistics.recent_courses.length === 0 ? (
-                <p>No recent courses.</p>
-              ) : (
-                <div className="data-list">
-                  {statistics.recent_courses.map((course) => (
-                    <article className="data-card" key={course.id}>
-                      <strong>{course.title}</strong>
-                      <p>Status: {course.status}</p>
-                      <small>
-                        {new Date(course.created_at).toLocaleString()}
-                      </small>
-                    </article>
-                  ))}
-                </div>
-              )}
+                        <small>
+                          {new Date(
+                            registeredUserMB.created_at,
+                          ).toLocaleString()}
+                        </small>
 
-              <h2>Recent enrollments</h2>
+                        {hasPermissionMB("user.read") && (
+                          <Link
+                            to={`/admin/users/${registeredUserMB.id}`}
+                          >
+                            View user
+                          </Link>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
 
-              {statistics.recent_enrollments.length === 0 ? (
-                <p>No recent enrollments.</p>
-              ) : (
-                <div className="data-list">
-                  {statistics.recent_enrollments.map((enrollment) => (
-                    <article className="data-card" key={enrollment.id}>
-                      <strong>
-                        Enrollment #{enrollment.id}
-                      </strong>
-                      <p>Course ID: {enrollment.course_id}</p>
-                      <p>Student ID: {enrollment.student_id}</p>
-                      <p>Status: {enrollment.status}</p>
-                    </article>
-                  ))}
-                </div>
-              )}
+              <section>
+                <h2>Recent courses</h2>
+
+                {statistics.recent_courses.length === 0 ? (
+                  <p>No recent courses.</p>
+                ) : (
+                  <div className="data-list">
+                    {statistics.recent_courses.map((courseMB) => (
+                      <article
+                        className="data-card"
+                        key={courseMB.id}
+                      >
+                        <strong>{courseMB.title}</strong>
+
+                        <p>Status: {courseMB.status}</p>
+
+                        <small>
+                          {new Date(
+                            courseMB.created_at,
+                          ).toLocaleString()}
+                        </small>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section>
+                <h2>Recent enrollments</h2>
+
+                {statistics.recent_enrollments.length === 0 ? (
+                  <p>No recent enrollments.</p>
+                ) : (
+                  <div className="data-list">
+                    {statistics.recent_enrollments.map(
+                      (enrollmentMB) => (
+                        <article
+                          className="data-card"
+                          key={enrollmentMB.id}
+                        >
+                          <strong>
+                            Enrollment #{enrollmentMB.id}
+                          </strong>
+
+                          <p>
+                            Course ID: {enrollmentMB.course_id}
+                          </p>
+
+                          <p>
+                            Student ID: {enrollmentMB.student_id}
+                          </p>
+
+                          <p>Status: {enrollmentMB.status}</p>
+                        </article>
+                      ),
+                    )}
+                  </div>
+                )}
+              </section>
             </>
           )}
 
           {canReadAuditLogsMB && (
-            <>
+            <section>
               <h2>Recent system activity</h2>
 
               {recentLogs.length === 0 ? (
                 <p>No audit events were returned.</p>
               ) : (
                 <div className="data-list">
-                  {recentLogs.map((log) => (
-                    <article className="data-card" key={log.id}>
-                      <strong>{log.action}</strong>
-                      <p>{log.description}</p>
+                  {recentLogs.map((logMB) => (
+                    <article
+                      className="data-card"
+                      key={logMB.id}
+                    >
+                      <strong>{logMB.action}</strong>
+
+                      <p>{logMB.description ?? "-"}</p>
+
+                      <p>
+                        Resource: {logMB.resource_type ?? "-"}
+                      </p>
+
                       <small>
-                        {new Date(log.created_at).toLocaleString()}
+                        {new Date(
+                          logMB.created_at,
+                        ).toLocaleString()}
                       </small>
                     </article>
                   ))}
                 </div>
               )}
-            </>
+
+              <Link to="/admin/audit-logs">
+                View all audit logs
+              </Link>
+            </section>
           )}
         </>
       )}
