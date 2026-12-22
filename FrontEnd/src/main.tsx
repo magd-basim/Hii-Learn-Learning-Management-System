@@ -4,21 +4,21 @@ import ReactDOM from "react-dom/client";
 
 import AppMB from "./app/App";
 
-import "./styles/global.css";
-import "./styles/foundation.css";
-import "./styles/components.css";
-import "./styles/forms.css";
-import "./styles/courses.css";
+import "./styles/index.css";
 
+/*
+ * Feature-specific CSS remains temporarily available.
+ * It will be migrated with its owning feature.
+ */
 import "./features/instructor/instructor-forms.css";
 
-const rootElement = document.getElementById("root");
+const rootElementMB = document.getElementById("root");
 
-if (!rootElement) {
+if (!rootElementMB) {
   throw new Error("Application root element was not found");
 }
 
-ReactDOM.createRoot(rootElement).render(
+ReactDOM.createRoot(rootElementMB).render(
   <React.StrictMode>
     <AppMB />
   </React.StrictMode>,
