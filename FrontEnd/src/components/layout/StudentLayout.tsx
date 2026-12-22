@@ -22,6 +22,10 @@ export default function StudentLayoutMB() {
           path: "/student/grades",
         },
         {
+     label: "My Progress",
+     path: "/student/progress",
+     },
+        {
           label: "Certificates",
           path: "/student/certificates",
         },

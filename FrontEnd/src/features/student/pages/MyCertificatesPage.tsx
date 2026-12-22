@@ -2,10 +2,32 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { getMyCertificatesMB } from "../api/studentApi";
-import type { CertificateMB } from "../types/studentTypes";
+
+import type {
+  CertificateMB,
+} from "../types/studentTypes";
 
 import { handleApiErrorMB } from "../../../lib/axios";
-import { downloadStoredFileMB } from "../components/downloadStoredFile";
+
+import {
+  downloadStoredFileMB,
+} from "../components/downloadStoredFile";
+
+import "../student-workspace.css";
+
+function formatCertificateDateMB(value: string): string {
+  const dateMB = new Date(value);
+
+  if (Number.isNaN(dateMB.getTime())) {
+    return "Date unavailable";
+  }
+
+  return dateMB.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
 
 export default function MyCertificatesPageMB() {
   const [certificates, setCertificates] = useState<
@@ -26,10 +48,16 @@ export default function MyCertificatesPageMB() {
       setError("");
 
       try {
-        const response = await getMyCertificatesMB();
+        const responseMB = await getMyCertificatesMB();
 
         if (isMountedMB) {
-          setCertificates(response);
+          setCertificates(
+            [...responseMB].sort(
+              (firstMB, secondMB) =>
+                new Date(secondMB.issued_at).getTime() -
+                new Date(firstMB.issued_at).getTime(),
+            ),
+          );
         }
       } catch (requestError) {
         if (isMountedMB) {
@@ -50,15 +78,20 @@ export default function MyCertificatesPageMB() {
   }, []);
 
   async function handleDownloadCertificateMB(
-    certificate: CertificateMB,
+    certificateMB: CertificateMB,
   ) {
+    if (certificateMB.status !== "active") {
+      setError("Revoked certificates cannot be downloaded.");
+      return;
+    }
+
     try {
-      setDownloadingId(certificate.id);
+      setDownloadingId(certificateMB.id);
       setError("");
 
       await downloadStoredFileMB(
-        certificate.certificate_file_url,
-        `${certificate.certificate_number}.pdf`,
+        certificateMB.certificate_file_url,
+        `${certificateMB.certificate_number}.pdf`,
       );
     } catch (requestError) {
       setError(handleApiErrorMB(requestError));
@@ -67,84 +100,308 @@ export default function MyCertificatesPageMB() {
     }
   }
 
+  const activeCertificatesMB = certificates.filter(
+    (certificateMB) =>
+      certificateMB.status === "active",
+  );
+
+  const revokedCertificatesMB = certificates.filter(
+    (certificateMB) =>
+      certificateMB.status === "revoked",
+  );
+
   if (isLoading) {
-    return <p>Loading certificates...</p>;
+    return (
+      <section className="student-page">
+        <header className="student-page-heading">
+          <div>
+            <span className="student-eyebrow">
+              ACHIEVEMENTS
+            </span>
+
+            <h1>My certificates</h1>
+
+            <p>Loading your issued certificates...</p>
+          </div>
+        </header>
+
+        <div
+          className="student-course-grid"
+          aria-label="Loading certificates"
+          aria-busy="true"
+        >
+          {Array.from({ length: 2 }).map((_, indexMB) => (
+            <div
+              className="student-course-card student-skeleton-card"
+              key={indexMB}
+            >
+              <span />
+              <span />
+              <span />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
   }
 
   return (
-    <section className="page-section">
-      <h1>My Certificates</h1>
+    <section className="student-page">
+      <header className="student-page-heading">
+        <div>
+          <span className="student-eyebrow">
+            ACHIEVEMENTS
+          </span>
+
+          <h1>My certificates</h1>
+
+          <p>
+            Access your issued course certificates and verify
+            their authenticity.
+          </p>
+        </div>
+
+        <Link
+          className="student-secondary-action"
+          to="/student/progress"
+        >
+          View learning progress
+        </Link>
+      </header>
 
       {error && (
-        <p className="form-error">
-          {error}
-        </p>
+        <div className="student-alert" role="alert">
+          <strong>Certificate action could not be completed.</strong>
+          <p>{error}</p>
+        </div>
       )}
 
-      {!error && certificates.length === 0 && (
-        <p>
-          No certificates have been issued to you yet.
-        </p>
-      )}
-
-      <div className="data-list">
-        {certificates.map((certificate) => (
-          <article
-            className="data-card"
-            key={certificate.id}
+      <section
+        className="student-stats-grid"
+        aria-label="Certificate summary"
+      >
+        <article className="student-stat-card">
+          <span
+            className="student-stat-symbol"
+            aria-hidden="true"
           >
-            <h2>{certificate.certificate_number}</h2>
+            C
+          </span>
 
-            <p>
-              Course ID: {certificate.course_id}
-            </p>
+          <div>
+            <p>Total certificates</p>
+            <strong>{certificates.length}</strong>
+          </div>
+        </article>
 
-            <p>
-              Issued at:{" "}
-              {new Date(
-                certificate.issued_at,
-              ).toLocaleDateString()}
-            </p>
+        <article className="student-stat-card student-stat-card-accent">
+          <span
+            className="student-stat-symbol"
+            aria-hidden="true"
+          >
+            A
+          </span>
 
-            <p>
-              Status: {certificate.status}
-            </p>
+          <div>
+            <p>Active certificates</p>
+            <strong>{activeCertificatesMB.length}</strong>
+          </div>
+        </article>
 
-            {certificate.status === "active" && (
-              <>
-                <button
-                  type="button"
-                  className="ui-button"
-                  disabled={downloadingId !== null}
-                  onClick={() =>
-                    void handleDownloadCertificateMB(
-                      certificate,
-                    )
-                  }
-                >
-                  {downloadingId === certificate.id
-                    ? "Downloading..."
-                    : "Download certificate"}
-                </button>
+        <article className="student-stat-card">
+          <span
+            className="student-stat-symbol"
+            aria-hidden="true"
+          >
+            R
+          </span>
+
+          <div>
+            <p>Revoked certificates</p>
+            <strong>{revokedCertificatesMB.length}</strong>
+          </div>
+        </article>
+
+        <article className="student-stat-card">
+          <span
+            className="student-stat-symbol"
+            aria-hidden="true"
+          >
+            V
+          </span>
+
+          <div>
+            <p>Available verifications</p>
+            <strong>{activeCertificatesMB.length}</strong>
+          </div>
+        </article>
+      </section>
+
+      {certificates.length === 0 ? (
+        <div className="student-empty-state">
+          <span aria-hidden="true">C</span>
+
+          <h2>No certificates issued yet</h2>
+
+          <p>
+            Certificates will appear here when they are issued
+            for your completed courses.
+          </p>
+
+          <Link
+            className="student-primary-action"
+            to="/student/courses"
+          >
+            View my courses
+          </Link>
+        </div>
+      ) : (
+        <>
+          <section className="student-content-section">
+            <div className="student-section-heading">
+              <div>
+                <h2>Issued certificates</h2>
 
                 <p>
-                  <Link
-                    to={`/certificates/verify/${certificate.verification_code}`}
-                  >
-                    Public verification
-                  </Link>
+                  Your certificates, ordered by issue date.
                 </p>
-              </>
-            )}
+              </div>
+            </div>
 
-            {certificate.status === "revoked" && (
-              <p className="form-error">
-                This certificate has been revoked.
-              </p>
-            )}
-          </article>
-        ))}
-      </div>
+            <div className="student-course-grid">
+              {certificates.map((certificateMB) => {
+                const isActiveMB =
+                  certificateMB.status === "active";
+
+                return (
+                  <article
+                    className="student-course-card"
+                    key={certificateMB.id}
+                  >
+                    <div className="student-course-card-content">
+                      <div className="student-course-card-top">
+                        <span className="student-course-label">
+                          HII LEARN CERTIFICATE
+                        </span>
+
+                        <span
+                          className={`student-enrollment-status ${
+                            isActiveMB
+                              ? "student-enrollment-status-active"
+                              : "student-enrollment-status-pending"
+                          }`}
+                        >
+                          {isActiveMB
+                            ? "Active"
+                            : "Revoked"}
+                        </span>
+                      </div>
+
+                      <div
+                        className="student-stat-symbol"
+                        aria-hidden="true"
+                      >
+                        C
+                      </div>
+
+                      <h2>
+                        Certificate of completion
+                      </h2>
+
+                      <div className="student-progress-block">
+                        <span className="student-course-label">
+                          CERTIFICATE NUMBER
+                        </span>
+
+                        <strong>
+                          {certificateMB.certificate_number}
+                        </strong>
+                      </div>
+
+                      <div className="student-course-details">
+                        <span>
+                          Course ID:{" "}
+                          <strong>
+                            {certificateMB.course_id}
+                          </strong>
+                        </span>
+
+                        <span>
+                          Enrollment ID:{" "}
+                          <strong>
+                            {certificateMB.enrollment_id}
+                          </strong>
+                        </span>
+                      </div>
+
+                      <div className="student-progress-block">
+                        <span className="student-course-label">
+                          ISSUE DATE
+                        </span>
+
+                        <strong>
+                          {formatCertificateDateMB(
+                            certificateMB.issued_at,
+                          )}
+                        </strong>
+                      </div>
+
+                      {isActiveMB ? (
+                        <>
+                          <button
+                            type="button"
+                            className="student-primary-action"
+                            disabled={downloadingId !== null}
+                            onClick={() =>
+                              void handleDownloadCertificateMB(
+                                certificateMB,
+                              )
+                            }
+                          >
+                            {downloadingId === certificateMB.id
+                              ? "Downloading..."
+                              : "Download certificate"}
+                          </button>
+
+                          <Link
+                            className="student-secondary-action"
+                            to={`/certificates/verify/${encodeURIComponent(
+                              certificateMB.verification_code,
+                            )}`}
+                          >
+                            Verify certificate
+                          </Link>
+                        </>
+                      ) : (
+                        <div className="student-alert">
+                          <strong>
+                            This certificate is revoked.
+                          </strong>
+
+                          {certificateMB.revocation_reason && (
+                            <p>
+                              {certificateMB.revocation_reason}
+                            </p>
+                          )}
+
+                          {certificateMB.revoked_at && (
+                            <p>
+                              Revoked on:{" "}
+                              {formatCertificateDateMB(
+                                certificateMB.revoked_at,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
     </section>
   );
 }
