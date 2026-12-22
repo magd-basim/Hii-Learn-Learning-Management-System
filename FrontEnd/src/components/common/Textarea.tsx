@@ -1,7 +1,10 @@
+
 import {
   useId,
   type TextareaHTMLAttributes,
 } from "react";
+
+import { cnMB } from "../../lib/cn";
 
 type TextareaPropsMB =
   TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -15,34 +18,38 @@ export default function TextareaMB({
   error,
   helperText,
   id,
+  className,
   ...props
 }: TextareaPropsMB) {
-  const generatedId = useId();
+  const generatedIdMB = useId();
 
-  const textareaId =
+  const textareaIdMB =
     id ??
     props.name ??
-    `textarea-${generatedId}`;
+    `textarea-${generatedIdMB}`;
 
-  const errorId = `${textareaId}-error`;
-  const helperId = `${textareaId}-helper`;
+  const errorIdMB = `${textareaIdMB}-error`;
+  const helperIdMB = `${textareaIdMB}-helper`;
 
-  const describedBy = [
+  const describedByMB = [
     props["aria-describedby"],
-    helperText ? helperId : undefined,
-    error ? errorId : undefined,
+    helperText ? helperIdMB : undefined,
+    error ? errorIdMB : undefined,
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <div className="form-control">
-      <label htmlFor={textareaId}>
+    <div className="flex min-w-0 flex-col gap-2">
+      <label
+        htmlFor={textareaIdMB}
+        className="text-sm font-medium text-text-secondary"
+      >
         {label}
 
         {props.required && (
           <span
-            className="form-required"
+            className="ms-1 text-danger"
             aria-hidden="true"
           >
             *
@@ -51,9 +58,20 @@ export default function TextareaMB({
       </label>
 
       <textarea
-        id={textareaId}
+        id={textareaIdMB}
         {...props}
-        aria-describedby={describedBy || undefined}
+        className={cnMB(
+          "min-h-28 w-full resize-y rounded-lg border bg-background-soft px-3.5 py-3 text-sm leading-relaxed text-text-primary",
+          "placeholder:text-text-muted",
+          "transition-colors duration-200",
+          "focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-brand-primary/15",
+          "disabled:cursor-not-allowed disabled:opacity-50",
+          error
+            ? "border-danger focus:border-danger focus:ring-danger/15"
+            : "border-border hover:border-border-strong",
+          className,
+        )}
+        aria-describedby={describedByMB || undefined}
         aria-invalid={
           error ? true : props["aria-invalid"]
         }
@@ -61,8 +79,8 @@ export default function TextareaMB({
 
       {helperText && (
         <p
-          id={helperId}
-          className="form-helper"
+          id={helperIdMB}
+          className="text-xs leading-relaxed text-text-muted"
         >
           {helperText}
         </p>
@@ -70,8 +88,8 @@ export default function TextareaMB({
 
       {error && (
         <p
-          id={errorId}
-          className="form-error"
+          id={errorIdMB}
+          className="text-xs leading-relaxed text-danger"
           role="alert"
         >
           {error}

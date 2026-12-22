@@ -1,7 +1,10 @@
+
 import {
   useId,
   type InputHTMLAttributes,
 } from "react";
+
+import { cnMB } from "../../lib/cn";
 
 type CheckboxFieldPropsMB =
   Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
@@ -15,43 +18,53 @@ export default function CheckboxFieldMB({
   helperText,
   error,
   id,
+  className,
   ...props
 }: CheckboxFieldPropsMB) {
-  const generatedId = useId();
+  const generatedIdMB = useId();
 
-  const inputId =
+  const inputIdMB =
     id ??
     props.name ??
-    `checkbox-${generatedId}`;
+    `checkbox-${generatedIdMB}`;
 
-  const helperId = `${inputId}-helper`;
-  const errorId = `${inputId}-error`;
+  const helperIdMB = `${inputIdMB}-helper`;
+  const errorIdMB = `${inputIdMB}-error`;
 
-  const describedBy = [
+  const describedByMB = [
     props["aria-describedby"],
-    helperText ? helperId : undefined,
-    error ? errorId : undefined,
+    helperText ? helperIdMB : undefined,
+    error ? errorIdMB : undefined,
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <div className="checkbox-field">
-      <label htmlFor={inputId}>
+    <div className="flex min-w-0 flex-col gap-2">
+      <label
+        htmlFor={inputIdMB}
+        className="inline-flex w-fit cursor-pointer items-start gap-2.5 text-sm text-text-secondary"
+      >
         <input
           {...props}
-          id={inputId}
+          id={inputIdMB}
           type="checkbox"
-          aria-describedby={describedBy || undefined}
+          className={cnMB(
+            "mt-0.5 size-4 shrink-0 rounded border-border bg-background-soft text-brand-primary",
+            "accent-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            className,
+          )}
+          aria-describedby={describedByMB || undefined}
           aria-invalid={error ? true : undefined}
         />
 
-        <span className="checkbox-label">
+        <span>
           {label}
 
           {props.required && (
             <span
-              className="form-required"
+              className="ms-1 text-danger"
               aria-hidden="true"
             >
               *
@@ -62,8 +75,8 @@ export default function CheckboxFieldMB({
 
       {helperText && (
         <p
-          id={helperId}
-          className="form-helper"
+          id={helperIdMB}
+          className="text-xs leading-relaxed text-text-muted"
         >
           {helperText}
         </p>
@@ -71,8 +84,8 @@ export default function CheckboxFieldMB({
 
       {error && (
         <p
-          id={errorId}
-          className="form-error"
+          id={errorIdMB}
+          className="text-xs leading-relaxed text-danger"
           role="alert"
         >
           {error}

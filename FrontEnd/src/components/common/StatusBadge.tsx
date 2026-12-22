@@ -1,3 +1,6 @@
+
+import { cnMB } from "../../lib/cn";
+
 type StatusToneMB =
   | "success"
   | "warning"
@@ -7,12 +10,13 @@ type StatusToneMB =
 
 type StatusBadgePropsMB = {
   status: string;
+  className?: string;
 };
 
 function getStatusToneMB(
-  normalizedStatus: string
+  normalizedStatusMB: string,
 ): StatusToneMB {
-  const successStatuses = [
+  const successStatusesMB = [
     "active",
     "published",
     "completed",
@@ -22,14 +26,14 @@ function getStatusToneMB(
     "passed",
   ];
 
-  const warningStatuses = [
+  const warningStatusesMB = [
     "pending",
     "pending review",
     "suspended",
     "waiting",
   ];
 
-  const errorStatuses = [
+  const errorStatusesMB = [
     "inactive",
     "cancelled",
     "canceled",
@@ -39,61 +43,80 @@ function getStatusToneMB(
     "expired",
   ];
 
-  const infoStatuses = [
+  const infoStatusesMB = [
     "processing",
     "in progress",
     "submitted",
   ];
 
-  if (successStatuses.includes(normalizedStatus)) {
+  if (successStatusesMB.includes(normalizedStatusMB)) {
     return "success";
   }
 
-  if (warningStatuses.includes(normalizedStatus)) {
+  if (warningStatusesMB.includes(normalizedStatusMB)) {
     return "warning";
   }
 
-  if (errorStatuses.includes(normalizedStatus)) {
+  if (errorStatusesMB.includes(normalizedStatusMB)) {
     return "error";
   }
 
-  if (infoStatuses.includes(normalizedStatus)) {
+  if (infoStatusesMB.includes(normalizedStatusMB)) {
     return "info";
   }
 
   return "neutral";
 }
 
+const statusToneClassesMB: Record<StatusToneMB, string> = {
+  success:
+    "border-success/20 bg-success-bg text-success",
+
+  warning:
+    "border-warning/20 bg-warning-bg text-warning",
+
+  error:
+    "border-danger/20 bg-danger-bg text-danger",
+
+  info:
+    "border-info/20 bg-info-bg text-info",
+
+  neutral:
+    "border-border bg-surface-elevated text-text-secondary",
+};
+
 export default function StatusBadgeMB({
   status,
+  className,
 }: StatusBadgePropsMB) {
-  const normalizedStatus = status
+  const normalizedStatusMB = status
     .trim()
     .toLowerCase()
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ");
 
-  const statusClass = normalizedStatus
+  const statusClassMB = normalizedStatusMB
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
 
-  const statusLabel =
-    normalizedStatus || "unknown";
+  const statusLabelMB =
+    normalizedStatusMB || "unknown";
 
-  const statusTone =
-    getStatusToneMB(normalizedStatus);
+  const statusToneMB =
+    getStatusToneMB(normalizedStatusMB);
 
   return (
     <span
-      className={[
-        "status-badge",
-        `status-${statusClass}`,
-        `status-tone-${statusTone}`,
-      ].join(" ")}
+      className={cnMB(
+        "inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize",
+        statusToneClassesMB[statusToneMB],
+        `status-${statusClassMB}`,
+        className,
+      )}
       role="status"
-      aria-label={`Status: ${statusLabel}`}
+      aria-label={`Status: ${statusLabelMB}`}
     >
-      {statusLabel}
+      {statusLabelMB}
     </span>
   );
 }

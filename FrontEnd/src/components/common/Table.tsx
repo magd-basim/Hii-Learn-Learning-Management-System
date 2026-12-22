@@ -1,4 +1,7 @@
+
 import type { ReactNode } from "react";
+
+import { cnMB } from "../../lib/cn";
 
 import LoadingSpinnerMB from "../feedback/LoadingSpinner";
 import ErrorStateMB from "../feedback/ErrorState";
@@ -20,6 +23,7 @@ type TablePropsMB<T> = {
   onRetry?: () => void;
   caption?: string;
   ariaLabel?: string;
+  className?: string;
 };
 
 export default function TableMB<T>({
@@ -33,10 +37,15 @@ export default function TableMB<T>({
   onRetry,
   caption,
   ariaLabel = "Data table",
+  className,
 }: TablePropsMB<T>) {
   if (isLoading) {
     return (
-      <div className="table-state">
+      <div
+        className="flex min-h-40 items-center justify-center rounded-xl border border-border-subtle bg-surface p-6"
+        role="status"
+        aria-live="polite"
+      >
         <LoadingSpinnerMB label={loadingMessage} />
       </div>
     );
@@ -44,7 +53,7 @@ export default function TableMB<T>({
 
   if (errorMessage) {
     return (
-      <div className="table-state">
+      <div className="rounded-xl border border-border-subtle bg-surface p-5">
         <ErrorStateMB
           message={errorMessage}
           onRetry={onRetry}
@@ -55,41 +64,58 @@ export default function TableMB<T>({
 
   if (data.length === 0) {
     return (
-      <p className="table-empty" role="status">
+      <div
+        className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-text-muted"
+        role="status"
+      >
         {emptyMessage}
-      </p>
+      </div>
     );
   }
 
   return (
-    <div className="table-wrapper">
+    <div
+      className={cnMB(
+        "w-full min-w-0 overflow-x-auto rounded-xl border border-border-subtle bg-surface",
+        className,
+      )}
+    >
       <table
-        className="data-table"
+        className="w-full min-w-[560px] border-collapse text-start text-sm"
         aria-label={ariaLabel}
       >
         {caption && (
-          <caption>{caption}</caption>
+          <caption className="px-4 py-3 text-start text-xs text-text-muted">
+            {caption}
+          </caption>
         )}
 
-        <thead>
+        <thead className="bg-surface-elevated">
           <tr>
-            {columns.map((column) => (
+            {columns.map((columnMB) => (
               <th
-                key={column.key}
+                key={columnMB.key}
                 scope="col"
+                className="whitespace-nowrap border-b border-border px-4 py-3 text-start text-xs font-semibold tracking-wide text-text-secondary"
               >
-                {column.title}
+                {columnMB.title}
               </th>
             ))}
           </tr>
         </thead>
 
-        <tbody>
-          {data.map((item) => (
-            <tr key={getRowKey(item)}>
-              {columns.map((column) => (
-                <td key={column.key}>
-                  {column.render(item)}
+        <tbody className="divide-y divide-border-subtle">
+          {data.map((itemMB) => (
+            <tr
+              key={getRowKey(itemMB)}
+              className="transition-colors hover:bg-surface-hover/60"
+            >
+              {columns.map((columnMB) => (
+                <td
+                  key={columnMB.key}
+                  className="px-4 py-3.5 align-middle text-text-secondary"
+                >
+                  {columnMB.render(itemMB)}
                 </td>
               ))}
             </tr>

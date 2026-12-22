@@ -1,3 +1,9 @@
+
+import {
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+
 type PaginationPropsMB = {
   page: number;
   totalPages: number;
@@ -13,35 +19,48 @@ export default function PaginationMB({
     return null;
   }
 
+  const currentPageMB = Math.min(
+    Math.max(page, 1),
+    totalPages,
+  );
+
   return (
     <nav
-      className="pagination"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"
       aria-label="Pagination"
     >
       <button
         type="button"
         aria-label="Previous page"
-        disabled={page <= 1}
-        onClick={() => onPageChange(page - 1)}
+        disabled={currentPageMB <= 1}
+        onClick={() => onPageChange(currentPageMB - 1)}
+        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
       >
-        Previous
+        <ChevronLeft size={16} aria-hidden="true" />
+        <span>Previous</span>
       </button>
 
       <span
-        className="pagination-status"
+        className="text-sm text-text-muted"
         aria-live="polite"
         aria-atomic="true"
       >
-        Page {page} of {totalPages}
+        Page{" "}
+        <strong className="font-semibold text-text-primary">
+          {currentPageMB}
+        </strong>{" "}
+        of {totalPages}
       </span>
 
       <button
         type="button"
         aria-label="Next page"
-        disabled={page >= totalPages}
-        onClick={() => onPageChange(page + 1)}
+        disabled={currentPageMB >= totalPages}
+        onClick={() => onPageChange(currentPageMB + 1)}
+        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
       >
-        Next
+        <span>Next</span>
+        <ChevronRight size={16} aria-hidden="true" />
       </button>
     </nav>
   );

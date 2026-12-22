@@ -1,4 +1,7 @@
+
 import { useId } from "react";
+
+import { cnMB } from "../../lib/cn";
 
 export type RadioOptionMB = {
   label: string;
@@ -17,6 +20,7 @@ type RadioGroupFieldPropsMB = {
   disabled?: boolean;
   helperText?: string;
   error?: string;
+  className?: string;
 };
 
 export default function RadioGroupFieldMB({
@@ -30,32 +34,36 @@ export default function RadioGroupFieldMB({
   disabled = false,
   helperText,
   error,
+  className,
 }: RadioGroupFieldPropsMB) {
-  const generatedId = useId();
+  const generatedIdMB = useId();
 
-  const helperId = `${generatedId}-helper`;
-  const errorId = `${generatedId}-error`;
+  const helperIdMB = `${generatedIdMB}-helper`;
+  const errorIdMB = `${generatedIdMB}-error`;
 
-  const describedBy = [
-    helperText ? helperId : undefined,
-    error ? errorId : undefined,
+  const describedByMB = [
+    helperText ? helperIdMB : undefined,
+    error ? errorIdMB : undefined,
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
     <fieldset
-      className="radio-group-field"
       disabled={disabled}
-      aria-describedby={describedBy || undefined}
+      className={cnMB(
+        "flex min-w-0 flex-col gap-3",
+        className,
+      )}
+      aria-describedby={describedByMB || undefined}
       aria-invalid={error ? true : undefined}
     >
-      <legend>
+      <legend className="text-sm font-medium text-text-secondary">
         {label}
 
         {required && (
           <span
-            className="form-required"
+            className="ms-1 text-danger"
             aria-hidden="true"
           >
             *
@@ -64,34 +72,43 @@ export default function RadioGroupFieldMB({
       </legend>
 
       <div
-        className={`radio-options radio-${direction}`}
+        className={cnMB(
+          "flex gap-3",
+          direction === "horizontal"
+            ? "flex-wrap"
+            : "flex-col",
+        )}
       >
-        {options.map((option, index) => {
-          const optionId =
-            `${generatedId}-option-${index}`;
+        {options.map((optionMB, indexMB) => {
+          const optionIdMB =
+            `${generatedIdMB}-option-${indexMB}`;
 
           return (
             <label
-              key={option.value}
-              htmlFor={optionId}
-              className="radio-option"
+              key={optionMB.value}
+              htmlFor={optionIdMB}
+              className={cnMB(
+                "inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-text-secondary transition-colors",
+                "hover:border-border-strong hover:bg-surface-hover",
+                "has-[:checked]:border-brand-primary/60 has-[:checked]:bg-brand-primary-soft has-[:checked]:text-text-primary",
+                "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
+              )}
             >
               <input
-                id={optionId}
+                id={optionIdMB}
                 type="radio"
                 name={name}
-                value={option.value}
-                checked={value === option.value}
+                value={optionMB.value}
+                checked={value === optionMB.value}
                 required={required}
                 disabled={
-                  disabled || Boolean(option.disabled)
+                  disabled || Boolean(optionMB.disabled)
                 }
-                onChange={() => {
-                  onChange(option.value);
-                }}
+                onChange={() => onChange(optionMB.value)}
+                className="size-4 shrink-0 accent-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               />
 
-              <span>{option.label}</span>
+              <span>{optionMB.label}</span>
             </label>
           );
         })}
@@ -99,8 +116,8 @@ export default function RadioGroupFieldMB({
 
       {helperText && (
         <p
-          id={helperId}
-          className="form-helper"
+          id={helperIdMB}
+          className="text-xs leading-relaxed text-text-muted"
         >
           {helperText}
         </p>
@@ -108,8 +125,8 @@ export default function RadioGroupFieldMB({
 
       {error && (
         <p
-          id={errorId}
-          className="form-error"
+          id={errorIdMB}
+          className="text-xs leading-relaxed text-danger"
           role="alert"
         >
           {error}
