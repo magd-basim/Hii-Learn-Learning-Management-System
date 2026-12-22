@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useCallback,
@@ -50,19 +51,44 @@ function ToastItemMB({
     };
   }, [toast.id, onDismiss]);
 
+  const toneClassesMB = {
+    success: "border-success/30 bg-success-bg text-success",
+    error: "border-danger/30 bg-danger-bg text-danger",
+    info: "border-info/30 bg-info-bg text-info",
+  };
+
+  const iconNamesMB = {
+    success: "check-circle",
+    error: "alert-circle",
+    info: "info",
+  } as const;
+
   return (
     <div
-      className={`toast toast-${toast.type}`}
+      className={[
+        "flex min-w-0 items-start gap-3 rounded-xl border px-4 py-3 shadow-elevated",
+        "animate-[toast-enter_180ms_ease-out]",
+        toneClassesMB[toast.type],
+      ].join(" ")}
       role={toast.type === "error" ? "alert" : "status"}
       aria-live={
         toast.type === "error" ? "assertive" : "polite"
       }
     >
-      <span>{toast.message}</span>
+      <IconMB
+        name={iconNamesMB[toast.type]}
+        size={19}
+        className="mt-0.5 shrink-0"
+      />
+
+      <p className="min-w-0 flex-1 break-words text-sm leading-6 text-text-primary">
+        {toast.message}
+      </p>
 
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
+        className="grid size-7 shrink-0 place-items-center rounded-md text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
         aria-label="Dismiss notification"
       >
         <IconMB
@@ -124,15 +150,19 @@ export function ToastProviderMB({
       {children}
 
       <div
-        className="toast-container"
+        className="pointer-events-none fixed inset-x-3 bottom-3 z-[200] grid gap-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[360px]"
         aria-label="Notifications"
       >
         {toasts.map((toast) => (
-          <ToastItemMB
+          <div
             key={toast.id}
-            toast={toast}
-            onDismiss={dismissToastMB}
-          />
+            className="pointer-events-auto"
+          >
+            <ToastItemMB
+              toast={toast}
+              onDismiss={dismissToastMB}
+            />
+          </div>
         ))}
       </div>
     </ToastContextMB.Provider>

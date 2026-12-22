@@ -1,4 +1,6 @@
+
 import IconMB from "../common/Icon";
+import ButtonMB from "../common/Button";
 
 type ErrorStatePropsMB = {
   message: string;
@@ -17,31 +19,37 @@ export default function ErrorStateMB({
 }: ErrorStatePropsMB) {
   return (
     <section
-      className="error-state"
+      className="flex flex-col items-center rounded-2xl border border-danger/20 bg-danger-bg/40 px-5 py-8 text-center sm:px-8"
       role="alert"
       aria-live="assertive"
     >
-      <div className="feedback-icon">
+      <div className="mb-4 grid size-14 place-items-center rounded-xl border border-danger/20 bg-danger-bg text-danger">
         <IconMB
           name="alert-circle"
           size={28}
         />
       </div>
 
-      <h2>{title}</h2>
+      <h2 className="text-lg font-bold text-text-primary">
+        {title}
+      </h2>
 
-      <p>{message}</p>
+      <p className="mt-2 max-w-xl break-words text-sm leading-7 text-text-secondary">
+        {message}
+      </p>
 
       {onRetry && (
-        <button
+        <ButtonMB
           type="button"
-          className="ui-button ui-button-secondary"
+          variant="secondary"
+          className="mt-6"
           onClick={onRetry}
           disabled={isRetrying}
-          aria-busy={isRetrying}
+          isLoading={isRetrying}
+          loadingText="Retrying..."
         >
-          {isRetrying ? "Retrying..." : retryLabel}
-        </button>
+          {retryLabel}
+        </ButtonMB>
       )}
     </section>
   );

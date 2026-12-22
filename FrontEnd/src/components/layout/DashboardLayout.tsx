@@ -11,6 +11,9 @@ import {
   useNavigate,
 } from "react-router-dom";
 
+import IconMB from "../common/Icon";
+import ButtonMB from "../common/Button";
+
 import { useAuthMB } from "../../features/auth/context/AuthContext";
 
 type DashboardLayoutPropsMB = {
@@ -42,6 +45,12 @@ export default function DashboardLayoutMB({
 
   const permissionCodes = permissions.map(
     (item) => item.code
+  );
+
+  const visibleLinksMB = links.filter(
+    (link) =>
+      !link.permission ||
+      permissionCodes.includes(link.permission)
   );
 
   useEffect(() => {
@@ -100,11 +109,19 @@ export default function DashboardLayoutMB({
     }
   }
 
+  const userNameMB =
+    [
+      user?.first_name,
+      user?.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ") || "Account";
+
   return (
-    <div className="dashboard-layout">
+    <div className="flex min-h-screen bg-background text-text-primary">
       <a
         href="#main-content"
-        className="skip-link"
+        className="fixed left-4 top-3 z-[200] -translate-y-20 rounded-lg bg-brand-primary px-4 py-2 font-semibold text-white shadow-elevated transition-transform focus:translate-y-0"
       >
         Skip to content
       </a>
@@ -112,7 +129,7 @@ export default function DashboardLayoutMB({
       {isSidebarOpen && (
         <button
           type="button"
-          className="dashboard-sidebar-backdrop"
+          className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-[2px] md:hidden"
           aria-label="Close navigation"
           onClick={closeSidebarMB}
         />
@@ -120,100 +137,155 @@ export default function DashboardLayoutMB({
 
       <aside
         id={sidebarId}
-        className="dashboard-sidebar"
-        data-mobile-open={isSidebarOpen}
         aria-label={`${title} navigation`}
+        className={[
+          "fixed inset-y-0 left-0 z-[100] flex w-[270px] flex-col overflow-y-auto border-r border-border bg-background-soft p-5 shadow-elevated transition-transform duration-200",
+          "md:sticky md:top-0 md:z-30 md:h-screen md:translate-x-0 md:rtl:translate-x-0 md:shadow-none",
+          isSidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full",
+          "rtl:left-auto rtl:right-0 rtl:border-l rtl:border-r-0",
+          isSidebarOpen
+            ? "rtl:translate-x-0"
+            : "rtl:translate-x-full",
+        ].join(" ")}
       >
-        <div className="dashboard-sidebar-heading">
+        <div className="flex min-h-12 items-center justify-between gap-3">
           <NavLink
             to="/"
-            className="brand"
+            className="inline-flex items-center gap-3"
             onClick={closeSidebarMB}
           >
-            Hii Learn
+            <span className="grid size-9 place-items-center rounded-xl bg-brand-primary font-extrabold text-white shadow-glow">
+              H
+            </span>
+
+            <span className="text-lg font-extrabold tracking-tight">
+              Hii <span className="text-brand-secondary">Learn</span>
+            </span>
           </NavLink>
 
           <button
             type="button"
-            className="dashboard-sidebar-close"
+            className="grid size-9 place-items-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary md:hidden"
             onClick={closeSidebarMB}
             aria-label="Close navigation"
           >
-            Close
+            <IconMB name="close" size={19} />
           </button>
         </div>
 
-        <h2>{title}</h2>
+        <div className="mb-5 mt-8">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
+            Workspace
+          </p>
 
-        <nav aria-label={`${title} menu`}>
-          {links
-            .filter(
-              (link) =>
-                !link.permission ||
-                permissionCodes.includes(link.permission)
-            )
-            .map((link) => (
-              <NavLink
-                key={link.path}
-                to={link.path}
-                end={
-                  link.path === "/admin" ||
-                  link.path === "/instructor" ||
-                  link.path === "/student"
-                }
-                onClick={closeSidebarMB}
-                className={({ isActive }) =>
+          <h2 className="text-lg font-bold text-text-primary">
+            {title}
+          </h2>
+        </div>
+
+        <nav
+          aria-label={`${title} menu`}
+          className="flex flex-1 flex-col gap-1.5"
+        >
+          {visibleLinksMB.map((link) => (
+            <NavLink
+              key={link.path}
+              to={link.path}
+              end={
+                link.path === "/admin" ||
+                link.path === "/instructor" ||
+                link.path === "/student"
+              }
+              onClick={closeSidebarMB}
+              className={({ isActive }) =>
+                [
+                  "flex min-h-11 items-center rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors",
                   isActive
-                    ? "nav-link active"
-                    : "nav-link"
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
+                    ? "border-brand-primary/25 bg-brand-primary-soft text-white shadow-[inset_3px_0_0_var(--color-brand-primary)]"
+                    : "border-transparent text-text-secondary hover:border-border hover:bg-surface-hover hover:text-text-primary",
+                ].join(" ")
+              }
+            >
+              {link.label}
+            </NavLink>
+          ))}
         </nav>
-      </aside>
 
-      <div className="dashboard-main">
-        <header className="dashboard-header">
-          <button
-            type="button"
-            className="dashboard-menu-toggle"
-            aria-label="Open navigation"
-            aria-controls={sidebarId}
-            aria-expanded={isSidebarOpen}
-            onClick={() => {
-              setIsSidebarOpen((current) => !current);
-            }}
-          >
-            Menu
-          </button>
+        <div className="mt-6 border-t border-border-subtle pt-4">
+          <div className="mb-3 min-w-0">
+            <p className="truncate text-sm font-semibold text-text-primary">
+              {userNameMB}
+            </p>
 
-          <div
-            className="dashboard-user"
-            aria-label="Current user"
-          >
-            {[
-              user?.first_name,
-              user?.last_name,
-            ]
-              .filter(Boolean)
-              .join(" ") || "Account"}
+            <p className="mt-1 text-xs text-text-muted">
+              Signed in
+            </p>
           </div>
 
-          <button
+          <ButtonMB
             type="button"
+            variant="secondary"
+            className="w-full justify-center"
+            isLoading={isLoggingOut}
+            loadingText="Logging out..."
             onClick={handleLogoutMB}
-            disabled={isLoggingOut}
-            aria-busy={isLoggingOut}
           >
-            {isLoggingOut ? "Logging out..." : "Logout"}
-          </button>
+            <IconMB name="close" size={16} />
+            Logout
+          </ButtonMB>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-40 flex min-h-[68px] items-center justify-between gap-3 border-b border-border-subtle bg-background/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-surface text-text-secondary transition-colors hover:border-brand-primary hover:text-text-primary md:hidden"
+              aria-label="Open navigation"
+              aria-controls={sidebarId}
+              aria-expanded={isSidebarOpen}
+              onClick={() => {
+                setIsSidebarOpen((current) => !current);
+              }}
+            >
+              <IconMB name="menu" size={20} />
+            </button>
+
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-text-primary">
+                {title}
+              </p>
+
+              <p className="hidden text-xs text-text-muted sm:block">
+                Hii Learn Workspace
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden max-w-48 truncate text-sm font-medium text-text-secondary sm:block">
+              {userNameMB}
+            </span>
+
+            <ButtonMB
+              type="button"
+              size="small"
+              variant="secondary"
+              isLoading={isLoggingOut}
+              loadingText="..."
+              onClick={handleLogoutMB}
+            >
+              Logout
+            </ButtonMB>
+          </div>
         </header>
 
         <main
           id="main-content"
-          className="dashboard-content"
+          className="mx-auto min-h-[calc(100vh-68px)] w-full max-w-[1440px] min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
           tabIndex={-1}
         >
           <Outlet />

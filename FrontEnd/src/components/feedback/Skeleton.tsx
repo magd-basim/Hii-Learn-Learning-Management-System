@@ -1,3 +1,4 @@
+
 import type { CSSProperties } from "react";
 
 type SkeletonVariantMB =
@@ -35,14 +36,20 @@ export default function SkeletonMB({
     Math.min(Math.floor(count), 20)
   );
 
-  const skeletonStyle: CSSProperties = {
+  const skeletonStyleMB: CSSProperties = {
     width: getDimensionMB(width),
     height: getDimensionMB(height),
   };
 
-  const skeletonClassName = [
-    "skeleton",
-    `skeleton-${variant}`,
+  const variantClassesMB: Record<SkeletonVariantMB, string> = {
+    text: "h-3 rounded-full",
+    rectangle: "rounded-xl",
+    circle: "rounded-full",
+  };
+
+  const skeletonClassMB = [
+    "block animate-pulse bg-gradient-to-r from-surface-elevated via-surface-hover to-surface-elevated",
+    variantClassesMB[variant],
     className,
   ]
     .filter(Boolean)
@@ -51,7 +58,7 @@ export default function SkeletonMB({
   if (variant === "text" && safeCount > 1) {
     return (
       <div
-        className="skeleton-lines"
+        className="grid gap-3"
         aria-hidden="true"
       >
         {Array.from(
@@ -59,13 +66,13 @@ export default function SkeletonMB({
           (_, index) => (
             <span
               key={index}
-              className={skeletonClassName}
+              className={skeletonClassMB}
               style={{
-                ...skeletonStyle,
+                ...skeletonStyleMB,
                 width:
                   index === safeCount - 1
                     ? "72%"
-                    : skeletonStyle.width ?? "100%",
+                    : skeletonStyleMB.width ?? "100%",
               }}
             />
           )
@@ -76,8 +83,8 @@ export default function SkeletonMB({
 
   return (
     <span
-      className={skeletonClassName}
-      style={skeletonStyle}
+      className={skeletonClassMB}
+      style={skeletonStyleMB}
       aria-hidden="true"
     />
   );
