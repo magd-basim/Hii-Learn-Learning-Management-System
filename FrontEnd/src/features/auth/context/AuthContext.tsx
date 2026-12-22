@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useCallback,
@@ -36,15 +35,29 @@ import type {
   UserMB,
 } from "../types/authTypes";
 
+type ExternalLoginTokensMB = Pick<
+  TokenResponseMB,
+  "access_token" | "refresh_token"
+>;
+
 type AuthContextValueMB = {
   user: UserMB | null;
   permissions: EffectivePermissionMB[];
   isAuthenticated: boolean;
   isInitializing: boolean;
-  loginMB: (data: LoginRequestMB) => Promise<LoginResponseMB>;
+
+  loginMB: (
+    data: LoginRequestMB,
+  ) => Promise<LoginResponseMB>;
+
   verifyTwoFactorMB: (
     data: TwoFactorVerifyRequestMB,
   ) => Promise<void>;
+
+  completeExternalLoginMB: (
+    tokens: ExternalLoginTokensMB,
+  ) => Promise<void>;
+
   logoutMB: () => Promise<void>;
   logoutAllMB: () => Promise<void>;
   refreshUserDataMB: () => Promise<void>;
@@ -107,6 +120,26 @@ export function AuthProviderMB({
   const refreshUserDataMB = useCallback(async () => {
     await loadAuthenticatedUserMB();
   }, [loadAuthenticatedUserMB]);
+
+  const completeExternalLoginMB = useCallback(
+    async (tokens: ExternalLoginTokensMB) => {
+      setTokensMB(
+        tokens.access_token,
+        tokens.refresh_token,
+      );
+
+      try {
+        await loadAuthenticatedUserMB();
+      } catch (error) {
+        clearAuthenticationMB();
+        throw error;
+      }
+    },
+    [
+      loadAuthenticatedUserMB,
+      clearAuthenticationMB,
+    ],
+  );
 
   useEffect(() => {
     setAuthenticationFailureHandlerMB(() => {
@@ -250,6 +283,7 @@ export function AuthProviderMB({
       isInitializing,
       loginMB,
       verifyTwoFactorMB,
+      completeExternalLoginMB,
       logoutMB,
       logoutAllMB,
       refreshUserDataMB,
@@ -261,6 +295,7 @@ export function AuthProviderMB({
       isInitializing,
       loginMB,
       verifyTwoFactorMB,
+      completeExternalLoginMB,
       logoutMB,
       logoutAllMB,
       refreshUserDataMB,

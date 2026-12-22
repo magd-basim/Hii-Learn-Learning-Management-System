@@ -1,8 +1,21 @@
+import {
+  useState,
+  type FormEvent,
+} from "react";
 
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { registerUserMB } from "../../users/api/authApi";
-import { handleApiErrorMB } from "../../../lib/axios";
+import {
+  Link,
+  useNavigate,
+} from "react-router-dom";
+
+import {
+  registerUserMB,
+} from "../api/authApi";
+
+import {
+  handleApiErrorMB,
+} from "../../../lib/axios";
+
 
 export default function RegisterFormMB() {
   const navigate = useNavigate();
@@ -17,7 +30,6 @@ export default function RegisterFormMB() {
   });
 
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function updateFieldMB(
@@ -30,18 +42,27 @@ export default function RegisterFormMB() {
     }));
   }
 
-  async function handleSubmitMB(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmitMB(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
-    setError("");
-    setMessage("");
 
-    if (formData.password !== formData.confirm_password) {
-      setError("Password confirmation does not match.");
+    setError("");
+
+    if (
+      formData.password !==
+      formData.confirm_password
+    ) {
+      setError(
+        "Password confirmation does not match.",
+      );
       return;
     }
 
     if (formData.password.length < 8) {
-      setError("Password must contain at least 8 characters.");
+      setError(
+        "Password must contain at least 8 characters.",
+      );
       return;
     }
 
@@ -49,102 +70,192 @@ export default function RegisterFormMB() {
 
     try {
       await registerUserMB({
-        username: formData.username,
-        email: formData.email,
-        first_name: formData.first_name,
-        last_name: formData.last_name,
+        username: formData.username.trim(),
+        email: formData.email.trim(),
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
         password: formData.password,
       });
 
-      setMessage(
-        "Your account was created. Check your email to verify your account.",
-      );
-
       navigate("/verify-email", {
-        state: { email: formData.email },
+        state: {
+          email: formData.email.trim(),
+        },
       });
     } catch (requestError) {
-      setError(handleApiErrorMB(requestError));
+      setError(
+        handleApiErrorMB(requestError),
+      );
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmitMB} className="auth-form">
-      <h1>Create account</h1>
+    <form
+      onSubmit={handleSubmitMB}
+      className="auth-form"
+    >
+      <div className="mb-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-secondary">
+          Join Hii Learn
+        </p>
 
-      {error && <p className="form-error">{error}</p>}
-      {message && <p className="form-success">{message}</p>}
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-text-primary">
+          Create your account
+        </h1>
 
-      <label>Username</label>
+        <p className="mt-2 text-sm text-text-secondary">
+          Create an account to access your learning workspace.
+        </p>
+      </div>
+
+      {error && (
+        <p
+          className="form-error text-sm"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+
+      <label htmlFor="register-username">
+        Username
+      </label>
+
       <input
+        id="register-username"
+        name="username"
+        autoComplete="username"
         value={formData.username}
         onChange={(event) =>
-          updateFieldMB("username", event.target.value)
+          updateFieldMB(
+            "username",
+            event.target.value,
+          )
         }
         minLength={3}
         maxLength={50}
         required
       />
 
-      <label>Email</label>
+      <label htmlFor="register-email">
+        Email address
+      </label>
+
       <input
+        id="register-email"
+        name="email"
         type="email"
+        autoComplete="email"
         value={formData.email}
         onChange={(event) =>
-          updateFieldMB("email", event.target.value)
+          updateFieldMB(
+            "email",
+            event.target.value,
+          )
         }
         required
       />
 
-      <label>First name</label>
+      <label htmlFor="register-first-name">
+        First name
+      </label>
+
       <input
+        id="register-first-name"
+        name="first_name"
+        autoComplete="given-name"
         value={formData.first_name}
         onChange={(event) =>
-          updateFieldMB("first_name", event.target.value)
+          updateFieldMB(
+            "first_name",
+            event.target.value,
+          )
         }
         maxLength={100}
         required
       />
 
-      <label>Last name</label>
+      <label htmlFor="register-last-name">
+        Last name
+      </label>
+
       <input
+        id="register-last-name"
+        name="last_name"
+        autoComplete="family-name"
         value={formData.last_name}
         onChange={(event) =>
-          updateFieldMB("last_name", event.target.value)
+          updateFieldMB(
+            "last_name",
+            event.target.value,
+          )
         }
         maxLength={100}
         required
       />
 
-      <label>Password</label>
+      <label htmlFor="register-password">
+        Password
+      </label>
+
       <input
+        id="register-password"
+        name="password"
         type="password"
         autoComplete="new-password"
         value={formData.password}
         onChange={(event) =>
-          updateFieldMB("password", event.target.value)
+          updateFieldMB(
+            "password",
+            event.target.value,
+          )
         }
         minLength={8}
         maxLength={128}
         required
       />
 
-      <label>Confirm password</label>
+      <label htmlFor="register-confirm-password">
+        Confirm password
+      </label>
+
       <input
+        id="register-confirm-password"
+        name="confirm_password"
         type="password"
         autoComplete="new-password"
         value={formData.confirm_password}
         onChange={(event) =>
-          updateFieldMB("confirm_password", event.target.value)
+          updateFieldMB(
+            "confirm_password",
+            event.target.value,
+          )
         }
+        minLength={8}
+        maxLength={128}
         required
       />
 
-      <button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Creating account..." : "Register"}
+      <button
+        type="submit"
+        disabled={isSubmitting}
+      >
+        {isSubmitting
+          ? "Creating account..."
+          : "Create account"}
       </button>
+
+      <p className="pt-2 text-center text-sm text-text-secondary">
+        Already have an account?{" "}
+        <Link
+          to="/login"
+          className="font-semibold text-brand-secondary hover:text-brand-primary-hover"
+        >
+          Sign in
+        </Link>
+      </p>
     </form>
   );
 }

@@ -1,4 +1,3 @@
-
 export type TokenResponseMB = {
   access_token: string;
   refresh_token: string;
@@ -16,6 +15,19 @@ export type TwoFactorChallengeMB = {
 export type LoginResponseMB =
   | TokenResponseMB
   | TwoFactorChallengeMB;
+
+export type ExternalLoginResponseMB = {
+  message: string;
+  access_token?: string | null;
+  refresh_token?: string | null;
+  token_type?: string;
+  expires_in?: number | null;
+  linked: boolean;
+  requires_two_factor?: boolean;
+  challenge_token?: string | null;
+  method?: string | null;
+  error?: boolean;
+};
 
 export type UserMB = {
   id: number;
