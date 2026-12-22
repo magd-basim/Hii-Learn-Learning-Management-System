@@ -214,9 +214,9 @@ def google_link_endpointMB(
         )
     )
 
-    return RedirectResponse(
-        url=authorization_url
-    )
+    return {
+        "authorization_url": authorization_url,
+    }
 
 
 @router.get(

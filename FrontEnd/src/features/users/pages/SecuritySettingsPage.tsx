@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useState,
   type FormEvent,
@@ -17,6 +18,8 @@ import {
   type ExternalAccountMB,
   type TwoFactorStatusMB,
 } from "../api/userApi";
+
+import GoogleLoginButtonMB from "../../auth/components/GoogleLoginButton";
 
 import {
   handleApiErrorMB,
@@ -50,44 +53,59 @@ export default function SecuritySettingsPageMB() {
   const [error, setError] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
+
   const [isSubmitting, setIsSubmitting] =
     useState(false);
 
 
-  async function loadSecurityDataMB() {
-    setIsLoading(true);
-    setError("");
+  const loadSecurityDataMB = useCallback(
+    async () => {
+      setIsLoading(true);
+      setError("");
 
-    try {
-      const [
-        status,
-        externalAccounts,
-      ] = await Promise.all([
-        getTwoFactorStatusMB(),
-        getExternalAccountsMB(),
-      ]);
+      try {
+        const [
+          status,
+          externalAccounts,
+        ] = await Promise.all([
+          getTwoFactorStatusMB(),
+          getExternalAccountsMB(),
+        ]);
 
-      setTwoFactor(status);
+        setTwoFactor(status);
+        setAccounts(externalAccounts);
+      } catch (requestError) {
+        setError(
+          handleApiErrorMB(requestError),
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
+
+  const refreshExternalAccountsMB = useCallback(
+    async () => {
+      const externalAccounts =
+        await getExternalAccountsMB();
+
       setAccounts(externalAccounts);
-    } catch (requestError) {
-      setError(
-        handleApiErrorMB(requestError),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }
+    },
+    [],
+  );
 
 
   useEffect(() => {
     void loadSecurityDataMB();
-  }, []);
+  }, [loadSecurityDataMB]);
 
 
   async function runSecurityActionMB(
     action: () => Promise<unknown>,
     successMessage: string,
-  ) {
+  ): Promise<boolean> {
     setError("");
     setMessage("");
     setIsSubmitting(true);
@@ -130,10 +148,14 @@ export default function SecuritySettingsPageMB() {
       setMessage(successMessage);
 
       await loadSecurityDataMB();
+
+      return true;
     } catch (requestError) {
       setError(
         handleApiErrorMB(requestError),
       );
+
+      return false;
     } finally {
       setIsSubmitting(false);
     }
@@ -150,13 +172,15 @@ export default function SecuritySettingsPageMB() {
       return;
     }
 
-    await runSecurityActionMB(
+    const succeeded = await runSecurityActionMB(
       () => enableTwoFactorMB(code.trim()),
       "Two-factor authentication enabled.",
     );
 
-    setCode("");
-    setSetupInformation(null);
+    if (succeeded) {
+      setCode("");
+      setSetupInformation(null);
+    }
   }
 
 
@@ -170,14 +194,16 @@ export default function SecuritySettingsPageMB() {
       return;
     }
 
-    await runSecurityActionMB(
+    const succeeded = await runSecurityActionMB(
       () => disableTwoFactorMB(code.trim()),
       "Two-factor authentication disabled.",
     );
 
-    setCode("");
-    setRecoveryCodes([]);
-    setSetupInformation(null);
+    if (succeeded) {
+      setCode("");
+      setRecoveryCodes([]);
+      setSetupInformation(null);
+    }
   }
 
 
@@ -199,6 +225,12 @@ export default function SecuritySettingsPageMB() {
   }
 
 
+  const isGoogleLinkedMB = accounts.some(
+    (account) =>
+      account.provider.toLowerCase() === "google",
+  );
+
+
   if (isLoading) {
     return (
       <div className="page-loading">
@@ -209,7 +241,7 @@ export default function SecuritySettingsPageMB() {
 
 
   return (
-    <section className="space-y-6">
+    <section className="security-settings-page space-y-6">
       <header>
         <h1 className="text-2xl font-extrabold text-text-primary">
           Security settings
@@ -585,6 +617,37 @@ export default function SecuritySettingsPageMB() {
           </p>
         </div>
 
+
+        {/* Google account linking */}
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-text-primary">
+                Google account
+              </h3>
+
+              <p className="mt-1 text-sm text-text-secondary">
+                Connect your Google account as an additional sign-in method.
+              </p>
+            </div>
+
+            {isGoogleLinkedMB ? (
+              <span className="inline-flex w-fit items-center rounded-full border border-success/30 bg-success-bg px-3 py-2 text-xs font-semibold text-success">
+                Google connected
+              </span>
+            ) : (
+              <div className="w-full sm:w-auto sm:min-w-56">
+                <GoogleLoginButtonMB
+                  mode="link"
+                  onLinkedMB={refreshExternalAccountsMB}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+
         {accounts.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border-strong p-5 text-center">
             <p className="text-sm text-text-secondary">
@@ -598,12 +661,12 @@ export default function SecuritySettingsPageMB() {
                 key={account.id}
                 className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-text-primary">
                     {account.provider}
                   </p>
 
-                  <p className="mt-1 text-sm text-text-secondary">
+                  <p className="mt-1 break-all text-sm text-text-secondary">
                     {account.provider_email}
                   </p>
                 </div>

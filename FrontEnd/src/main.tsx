@@ -1,4 +1,3 @@
-
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -12,11 +11,24 @@ import "./styles/index.css";
  */
 import "./features/instructor/instructor-forms.css";
 
-const rootElementMB = document.getElementById("root");
+/*
+ * Shared responsive rules.
+ * Imported after the other stylesheets so its
+ * breakpoint-specific rules remain consistent.
+ */
+import "./styles/responsive.css";
+
+
+const rootElementMB =
+  document.getElementById("root");
+
 
 if (!rootElementMB) {
-  throw new Error("Application root element was not found");
+  throw new Error(
+    "Application root element was not found",
+  );
 }
+
 
 ReactDOM.createRoot(rootElementMB).render(
   <React.StrictMode>

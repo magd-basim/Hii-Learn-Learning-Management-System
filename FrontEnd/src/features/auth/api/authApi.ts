@@ -1,4 +1,3 @@
-
 import apiClientMB from "../../../lib/axios";
 
 import type {
@@ -12,6 +11,7 @@ import type {
   UserMB,
 } from "../types/authTypes";
 
+
 export type RegisteredUserMB = {
   id: number;
   username: string;
@@ -19,6 +19,12 @@ export type RegisteredUserMB = {
   first_name: string;
   last_name: string;
 };
+
+
+export type GoogleLinkAuthorizationResponseMB = {
+  authorization_url: string;
+};
+
 
 export async function registerUserMB(
   data: RegisterRequestMB,
@@ -31,6 +37,7 @@ export async function registerUserMB(
   return response.data;
 }
 
+
 export async function loginUserMB(
   data: LoginRequestMB,
 ) {
@@ -41,6 +48,7 @@ export async function loginUserMB(
 
   return response.data;
 }
+
 
 export async function verifyTwoFactorLoginMB(
   data: TwoFactorVerifyRequestMB,
@@ -53,27 +61,34 @@ export async function verifyTwoFactorLoginMB(
   return response.data;
 }
 
+
 export async function refreshUserTokenMB(
   refreshToken: string,
 ) {
   const response = await apiClientMB.post<TokenResponseMB>(
     "/auth/refresh",
-    { refresh_token: refreshToken },
+    {
+      refresh_token: refreshToken,
+    },
   );
 
   return response.data;
 }
+
 
 export async function logoutUserMB(
   refreshToken: string,
 ) {
   const response = await apiClientMB.post<MessageResponseMB>(
     "/auth/logout",
-    { refresh_token: refreshToken },
+    {
+      refresh_token: refreshToken,
+    },
   );
 
   return response.data;
 }
+
 
 export async function logoutAllUserSessionsMB() {
   const response = await apiClientMB.post<MessageResponseMB>(
@@ -83,11 +98,15 @@ export async function logoutAllUserSessionsMB() {
   return response.data;
 }
 
+
 export async function getCurrentUserMB() {
-  const response = await apiClientMB.get<UserMB>("/users/me");
+  const response = await apiClientMB.get<UserMB>(
+    "/users/me",
+  );
 
   return response.data;
 }
+
 
 export async function getCurrentUserPermissionsMB(
   scopeType: "system" | "course" = "system",
@@ -113,41 +132,72 @@ export async function getCurrentUserPermissionsMB(
   return response.data;
 }
 
-export async function requestEmailVerificationMB(email: string) {
+
+export async function getGoogleLinkAuthorizationUrlMB() {
+  const response =
+    await apiClientMB.get<GoogleLinkAuthorizationResponseMB>(
+      "/auth/google/link",
+    );
+
+  return response.data;
+}
+
+
+export async function requestEmailVerificationMB(
+  email: string,
+) {
   const response = await apiClientMB.post<MessageResponseMB>(
     "/auth/email-verification/send",
-    { email },
+    {
+      email,
+    },
   );
 
   return response.data;
 }
 
-export async function confirmEmailVerificationMB(token: string) {
+
+export async function confirmEmailVerificationMB(
+  token: string,
+) {
   const response = await apiClientMB.post<MessageResponseMB>(
     "/auth/email-verification/confirm",
-    { token },
+    {
+      token,
+    },
   );
 
   return response.data;
 }
 
-export async function resendEmailVerificationMB(email: string) {
+
+export async function resendEmailVerificationMB(
+  email: string,
+) {
   const response = await apiClientMB.post<MessageResponseMB>(
     "/auth/email-verification/resend",
-    { email },
+    {
+      email,
+    },
   );
 
   return response.data;
 }
 
-export async function requestPasswordResetMB(email: string) {
+
+export async function requestPasswordResetMB(
+  email: string,
+) {
   const response = await apiClientMB.post<MessageResponseMB>(
     "/auth/password/forgot",
-    { email },
+    {
+      email,
+    },
   );
 
   return response.data;
 }
+
 
 export async function resetPasswordMB(
   token: string,
@@ -163,6 +213,7 @@ export async function resetPasswordMB(
 
   return response.data;
 }
+
 
 export async function changePasswordMB(
   currentPassword: string,

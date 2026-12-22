@@ -12,6 +12,10 @@ import {
 
 import { useAuthMB } from "../context/AuthContext";
 
+import {
+  getGoogleLinkAuthorizationUrlMB,
+} from "../api/authApi";
+
 import type {
   ExternalLoginResponseMB,
 } from "../types/authTypes";
@@ -25,6 +29,17 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
   "http://localhost:8000/api/v1"
 ).replace(/\/+$/, "");
+
+
+type GoogleButtonModeMB =
+  | "login"
+  | "link";
+
+
+type GoogleLoginButtonPropsMB = {
+  mode?: GoogleButtonModeMB;
+  onLinkedMB?: () => void | Promise<void>;
+};
 
 
 type LoginNavigationStateMB = {
@@ -49,7 +64,8 @@ function isGoogleCallbackPayloadMB(
     return false;
   }
 
-  const payload = value as Partial<ExternalLoginResponseMB>;
+  const payload =
+    value as Partial<ExternalLoginResponseMB>;
 
   return (
     typeof payload.message === "string" &&
@@ -58,22 +74,50 @@ function isGoogleCallbackPayloadMB(
 }
 
 
-export default function GoogleLoginButtonMB() {
+function getGoogleAuthorizationUrlMB(
+  value: string,
+): string {
+  const authorizationUrl = new URL(value);
+
+  if (
+    authorizationUrl.protocol !== "https:" ||
+    authorizationUrl.hostname !== "accounts.google.com"
+  ) {
+    throw new Error(
+      "The Google authorization URL is not trusted.",
+    );
+  }
+
+  return authorizationUrl.toString();
+}
+
+
+export default function GoogleLoginButtonMB({
+  mode = "login",
+  onLinkedMB,
+}: GoogleLoginButtonPropsMB) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { completeExternalLoginMB } = useAuthMB();
+  const {
+    completeExternalLoginMB,
+  } = useAuthMB();
 
   const locationState =
     location.state as LoginNavigationStateMB | null;
 
   const popupRefMB = useRef<Window | null>(null);
 
-  const popupMonitorRefMB = useRef<number | null>(null);
+  const popupMonitorRefMB = useRef<number | null>(
+    null,
+  );
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmitting, setIsSubmitting] =
+    useState(false);
+
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+
 
   const stopPopupMonitorMB = useCallback(() => {
     if (popupMonitorRefMB.current !== null) {
@@ -84,6 +128,36 @@ export default function GoogleLoginButtonMB() {
       popupMonitorRefMB.current = null;
     }
   }, []);
+
+
+  const monitorPopupMB = useCallback(
+    (popup: Window) => {
+      stopPopupMonitorMB();
+
+      popupMonitorRefMB.current =
+        window.setInterval(() => {
+          if (!popup.closed) {
+            return;
+          }
+
+          if (popupRefMB.current !== popup) {
+            return;
+          }
+
+          stopPopupMonitorMB();
+
+          popupRefMB.current = null;
+
+          setIsSubmitting(false);
+
+          setError(
+            "The Google sign-in window was closed before authentication completed.",
+          );
+        }, 400);
+    },
+    [stopPopupMonitorMB],
+  );
+
 
   useEffect(() => {
     async function handleGoogleMessageMB(
@@ -132,11 +206,17 @@ export default function GoogleLoginButtonMB() {
 
       popup.close();
 
-      if (!isGoogleCallbackPayloadMB(message.payload)) {
+      if (
+        !isGoogleCallbackPayloadMB(
+          message.payload,
+        )
+      ) {
         setIsSubmitting(false);
+
         setError(
           "Google returned an invalid authentication response.",
         );
+
         return;
       }
 
@@ -145,6 +225,35 @@ export default function GoogleLoginButtonMB() {
       if (payload.error) {
         setIsSubmitting(false);
         setError(payload.message);
+        return;
+      }
+
+      if (mode === "link") {
+        if (!payload.linked) {
+          setIsSubmitting(false);
+
+          setError(
+            payload.message ||
+            "Google account linking could not be completed.",
+          );
+
+          return;
+        }
+
+        try {
+          await onLinkedMB?.();
+
+          setStatus(
+            "Google account linked successfully.",
+          );
+        } catch (requestError) {
+          setError(
+            handleApiErrorMB(requestError),
+          );
+        } finally {
+          setIsSubmitting(false);
+        }
+
         return;
       }
 
@@ -157,9 +266,11 @@ export default function GoogleLoginButtonMB() {
       if (payload.requires_two_factor) {
         if (!payload.challenge_token) {
           setIsSubmitting(false);
+
           setError(
             "The two-factor authentication challenge is incomplete.",
           );
+
           return;
         }
 
@@ -167,10 +278,16 @@ export default function GoogleLoginButtonMB() {
 
         navigate("/two-factor", {
           state: {
-            challengeToken: payload.challenge_token,
-            method: payload.method ?? undefined,
-            from: locationState?.from,
+            challengeToken:
+              payload.challenge_token,
+
+            method:
+              payload.method ?? undefined,
+
+            from:
+              locationState?.from,
           },
+
           replace: true,
         });
 
@@ -182,10 +299,12 @@ export default function GoogleLoginButtonMB() {
         !payload.refresh_token
       ) {
         setIsSubmitting(false);
+
         setError(
           payload.message ||
           "Google authentication did not return login tokens.",
         );
+
         return;
       }
 
@@ -197,7 +316,9 @@ export default function GoogleLoginButtonMB() {
 
         navigate(
           locationState?.from ?? "/",
-          { replace: true },
+          {
+            replace: true,
+          },
         );
       } catch (requestError) {
         setError(
@@ -207,6 +328,7 @@ export default function GoogleLoginButtonMB() {
         setIsSubmitting(false);
       }
     }
+
 
     window.addEventListener(
       "message",
@@ -222,14 +344,18 @@ export default function GoogleLoginButtonMB() {
       stopPopupMonitorMB();
 
       popupRefMB.current?.close();
+
       popupRefMB.current = null;
     };
   }, [
     completeExternalLoginMB,
     locationState?.from,
+    mode,
     navigate,
+    onLinkedMB,
     stopPopupMonitorMB,
   ]);
+
 
   function handleGoogleLoginMB() {
     setError("");
@@ -244,15 +370,16 @@ export default function GoogleLoginButtonMB() {
     }
 
     const popup = window.open(
-      `${API_BASE_URL}/auth/google/login`,
-      "hii-learn-google-login",
+      "about:blank",
+      "hii-learn-google-auth",
       "popup=yes,width=520,height=680",
     );
 
     if (!popup) {
       setError(
-        "The Google sign-in window was blocked. Allow pop-ups and try again.",
+        "The Google authentication window was blocked. Allow pop-ups and try again.",
       );
+
       return;
     }
 
@@ -262,23 +389,59 @@ export default function GoogleLoginButtonMB() {
 
     popup.focus();
 
-    popupMonitorRefMB.current = window.setInterval(
-      () => {
-        if (popup.closed) {
-          stopPopupMonitorMB();
+    monitorPopupMB(popup);
 
-          popupRefMB.current = null;
+    if (mode === "login") {
+      popup.location.replace(
+        `${API_BASE_URL}/auth/google/login`,
+      );
 
-          setIsSubmitting(false);
+      return;
+    }
 
-          setError(
-            "The Google sign-in window was closed before authentication completed.",
+    void (async () => {
+      try {
+        const result =
+          await getGoogleLinkAuthorizationUrlMB();
+
+        const authorizationUrl =
+          getGoogleAuthorizationUrlMB(
+            result.authorization_url,
           );
+
+        if (popup.closed) {
+          return;
         }
-      },
-      400,
-    );
+
+        popup.location.replace(
+          authorizationUrl,
+        );
+      } catch (requestError) {
+        stopPopupMonitorMB();
+
+        if (popupRefMB.current === popup) {
+          popupRefMB.current = null;
+        }
+
+        if (!popup.closed) {
+          popup.close();
+        }
+
+        setIsSubmitting(false);
+
+        setError(
+          handleApiErrorMB(requestError),
+        );
+      }
+    })();
   }
+
+
+  const buttonLabel =
+    mode === "link"
+      ? "Connect Google account"
+      : "Continue with Google";
+
 
   return (
     <div className="grid gap-3">
@@ -310,7 +473,7 @@ export default function GoogleLoginButtonMB() {
 
         {isSubmitting
           ? "Connecting to Google..."
-          : "Continue with Google"}
+          : buttonLabel}
       </button>
 
       {error && (
