@@ -1,3 +1,4 @@
+
 import os
 
 from dotenv import load_dotenv
@@ -81,6 +82,14 @@ SEED_USERS_MB = [
 def seed_usersMB(
     contextMB: SeedContextMB,
 ) -> None:
+    """
+    Create development users and their profiles.
+
+    Existing users are preserved.
+    Existing profiles are preserved.
+    Username and email conflicts are validated
+    before attempting to create new records.
+    """
 
     load_dotenv()
 
@@ -90,7 +99,6 @@ def seed_usersMB(
     )
 
     if len(seed_passwordMB) < 12:
-
         raise RuntimeError(
             "HII_LEARN_SEED_PASSWORD must be configured "
             "with at least 12 characters before creating "
@@ -104,21 +112,68 @@ def seed_usersMB(
     )
 
     for user_dataMB in SEED_USERS_MB:
-        if userMB.username != user_dataMB["username"]:
 
+        usernameMB = user_dataMB["username"]
+        emailMB = user_dataMB["email"]
+
+        # Find an existing account using its email.
+        existing_email_userMB = dbMB.scalar(
+            select(UserModelMB).where(
+                UserModelMB.email == emailMB
+            )
+        )
+
+        # Find an existing account using its username.
+        existing_username_userMB = dbMB.scalar(
+            select(UserModelMB).where(
+                UserModelMB.username == usernameMB
+            )
+        )
+
+        # Prevent an email from being associated
+        # with a different username.
+        if (
+            existing_email_userMB is not None
+            and existing_email_userMB.username != usernameMB
+        ):
             raise ValueError(
-              "Seed email already belongs to a different username: "
-                f"{user_dataMB['email']}"
-    )
+                "Seed email already belongs to a different username: "
+                f"{emailMB}"
+            )
 
+        # Prevent a username from being associated
+        # with a different email.
+        if (
+            existing_username_userMB is not None
+            and existing_username_userMB.email != emailMB
+        ):
+            raise ValueError(
+                "Seed username already belongs to a different email: "
+                f"{usernameMB}"
+            )
+
+        # Prevent inconsistent records from being accepted
+        # if email and username resolve to different users.
+        if (
+            existing_email_userMB is not None
+            and existing_username_userMB is not None
+            and existing_email_userMB.id
+            != existing_username_userMB.id
+        ):
+            raise ValueError(
+                "Seed email and username belong to different accounts: "
+                f"{emailMB} / {usernameMB}"
+            )
+
+        # Create the user if it does not exist.
         userMB, user_createdMB = get_or_createMB(
             dbMB=dbMB,
             modelMB=UserModelMB,
             lookupMB={
-                "email": user_dataMB["email"],
+                "email": emailMB,
             },
             valuesMB={
-                "username": user_dataMB["username"],
+                "username": usernameMB,
                 "hashed_password": password_hashMB,
                 "first_name": user_dataMB["first_name"],
                 "last_name": user_dataMB["last_name"],
@@ -134,42 +189,7 @@ def seed_usersMB(
         else:
             contextMB.record_skippedMB("users")
 
-        existing_usernameMB = dbMB.scalar(
-            select(UserModelMB).where(
-                UserModelMB.username
-                == user_dataMB["username"]
-            )
-        )
-
-        if user_createdMB:
-
-          load_dotenv()
-
-          seed_passwordMB = os.getenv(
-           "HII_LEARN_SEED_PASSWORD",
-              "",
-    )
-
-        if len(seed_passwordMB) < 12:
-
-          raise RuntimeError(
-            "HII_LEARN_SEED_PASSWORD must contain "
-            "at least 12 characters."
-         )
-
-        password_hashMB = hash_passwordMB(
-        seed_passwordMB
-    )
-        if (
-            existing_usernameMB is not None
-            and existing_usernameMB.id != userMB.id
-        ):
-
-            raise ValueError(
-                "Seed username conflicts with another account: "
-                f"{user_dataMB['username']}"
-            )
-
+        # Create the user's profile if it does not exist.
         profileMB, profile_createdMB = get_or_createMB(
             dbMB=dbMB,
             modelMB=UserProfileModelMB,
