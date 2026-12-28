@@ -2,7 +2,6 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-
 class SeedContextMB:
 
     def __init__(self, dbMB: Session):

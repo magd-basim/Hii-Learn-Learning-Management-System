@@ -104,6 +104,12 @@ def seed_usersMB(
     )
 
     for user_dataMB in SEED_USERS_MB:
+        if userMB.username != user_dataMB["username"]:
+
+            raise ValueError(
+              "Seed email already belongs to a different username: "
+                f"{user_dataMB['email']}"
+    )
 
         userMB, user_createdMB = get_or_createMB(
             dbMB=dbMB,
@@ -135,6 +141,25 @@ def seed_usersMB(
             )
         )
 
+        if user_createdMB:
+
+          load_dotenv()
+
+          seed_passwordMB = os.getenv(
+           "HII_LEARN_SEED_PASSWORD",
+              "",
+    )
+
+        if len(seed_passwordMB) < 12:
+
+          raise RuntimeError(
+            "HII_LEARN_SEED_PASSWORD must contain "
+            "at least 12 characters."
+         )
+
+        password_hashMB = hash_passwordMB(
+        seed_passwordMB
+    )
         if (
             existing_usernameMB is not None
             and existing_usernameMB.id != userMB.id
